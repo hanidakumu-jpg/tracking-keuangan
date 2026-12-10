@@ -166,7 +166,33 @@
           </label>
           <div id="templateDetailBody"></div>
           <button id="templateApplyBtn" class="btn primary template-apply" type="button">Pakai template Seimbang Klasik</button>
+          <div id="customTplDetailActions" class="row actions hidden">
+            <button id="customTplEditBtn" class="btn secondary" type="button">✎ Ubah template ini</button>
+            <button id="customTplDeleteBtn" class="btn ghost" type="button">Hapus template ini</button>
+          </div>
           <p class="muted small" id="templateDetailNote" style="margin-top:14px">Masa depan tidak masuk batas pengeluaran — disisihkan di awal bulan untuk dana darurat, tabungan, dan cicilan.</p>
+        </div>
+      </div>
+      <div class="row actions" style="margin-top:12px">
+        <button id="newCustomTplBtn" class="btn secondary" type="button">+ Buat template sendiri</button>
+      </div>
+      <div id="customTplEditor" class="card hidden" style="margin:12px 0 0">
+        <h3 id="customTplEditorTitle">Buat template sendiri</h3>
+        <p class="muted small">Tentukan namanya, pembagian Kebutuhan / Keinginan / Masa Depan, dan % tiap kategori. Total pembagian harus 100%, dan % kategori di tiap grup harus sama dengan % grupnya.</p>
+        <label>Nama template
+          <input id="customTplName" type="text" placeholder="contoh: Template Ku" maxlength="40" autocomplete="off">
+        </label>
+        <div id="customTplGroups" class="custom-group-grid" style="margin-top:14px"></div>
+        <p id="customTplGroupTotal" class="preview"></p>
+        <div id="customTplCats" style="margin-top:6px"></div>
+        <p id="customTplCatTotal" class="preview"></p>
+        <p id="customTplError" class="error hidden"></p>
+        <div class="row actions">
+          <button id="customTplFillBtn" class="btn secondary" type="button">Isi otomatis dari Seimbang Klasik</button>
+        </div>
+        <div class="row actions">
+          <button id="customTplSave" class="btn primary" type="button">Simpan template</button>
+          <button id="customTplCancel" class="btn ghost" type="button">Batal</button>
         </div>
       </div>
     </div>

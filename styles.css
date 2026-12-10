@@ -102,7 +102,35 @@ input, select { min-width: 0; width: 100%; max-width: 100%; padding: 12px; borde
    scroll horizontal. Ditahan dengan: width/max-width 100%, min-width 0
    di SEMUA rantai (label, grid item, kartu), box-sizing border-box,
    appearance textfield, dan overflow-x clip di kartu/container. */
-input[type="date"], input[type="month"] { appearance: textfield; -webkit-appearance: textfield; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; overflow: hidden; }
+input[type="date"], input[type="month"] { appearance: textfield; -webkit-appearance: textfield; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; overflow: hidden; text-align: left; }
+/* Teks tanggal di iOS dirender terpusat oleh native datetime-edit;
+   paksa rata kiri dan boleh menyusut di bawah min-content-nya. */
+input[type="date"]::-webkit-datetime-edit, input[type="month"]::-webkit-datetime-edit { min-width: 0; text-align: left; }
+input[type="date"]::-webkit-datetime-edit-fields-wrapper, input[type="month"]::-webkit-datetime-edit-fields-wrapper { min-width: 0; }
+/* Kompensasi iOS (body.is-ios ditandai app.js markIOS(), perbaikan r3
+   ala Bulking Tracker 9 Des 2026): diukur dari screenshot iPhone
+   Pochiie + direproduksi di WebKit asli (paksa box-sizing:content-box):
+   kontrol date/month native iOS menghitung width/height sebagai
+   content-box, jadi input jadi 318x74 padahal mestinya 292x48 di
+   viewport 360px (padding+border 26px ditambahkan di atas width:100% /
+   height:48px — di paket ini padding input 12px, jadi kompensasinya
+   26px horizontal / 26px vertikal, bukan 30px/22px seperti di Bulking
+   yang paddingnya 10px/14px). appearance:textfield saja TIDAK
+   memperbaiki ini — di simulasi yang sama input tetap 318x74.
+   Maka di iOS saja kurangi tepat sebesar padding+border supaya totalnya
+   kembali 100% x 48px — sama persis dengan input teks di sebelahnya
+   (Catatan). Hanya aktif bila body.is-ios; engine lain (border-box)
+   tidak tersentuh — tanpa kelas ini, aturan yang sama akan membuat
+   input jadi terlalu kecil. Kelas is-ios sendiri hanya ditambahkan
+   bila UA iOS DAN probe runtime mengukur input date benar-benar
+   content-box (lihat markIOS()/dateInputIsContentBox() di app.js),
+   jadi UA iPhone di engine border-box tidak pernah salah dikompensasi.
+   Picker native iOS tetap jalan (tanpa appearance:none), dan .card
+   diberi overflow:hidden supaya sisa luapan apa pun tidak pernah
+   keluar dari kartu. */
+body.is-ios input[type="date"],
+body.is-ios input[type="month"] { width: calc(100% - 26px); height: 22px; min-height: 0; }
+body.is-ios .card { overflow: hidden; }
 input[type="date"]::-webkit-calendar-picker-indicator, input[type="month"]::-webkit-calendar-picker-indicator { cursor: pointer; flex: none; }
 .cat-note-row > *, .report-actions > * { min-width: 0; }
 @supports (-webkit-touch-callout: none) {
@@ -285,6 +313,22 @@ canvas { width: 100%; height: auto; display: block; }
 .stat-box strong { font-size: 17px; }
 
 .footer { text-align: center; padding: 8px 16px 24px; }
+
+/* ---------- Template custom (buatan sendiri) ---------- */
+.badge-custom { display: inline-block; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; margin-left: 6px; white-space: nowrap; vertical-align: middle; }
+.template-card .card-actions { display: flex; gap: 8px; margin-top: 10px; }
+.template-card .card-actions .btn { flex: 1 1 0; min-height: 40px; }
+.custom-group-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.custom-group-grid label { margin-bottom: 0; }
+.custom-group-grid input { text-align: center; font-weight: 800; font-size: 18px; }
+.custom-cat-group { font-weight: 800; font-size: 15px; padding: 14px 0 2px; border-top: 1px solid var(--border); }
+.custom-cat-group:first-of-type { border-top: none; padding-top: 8px; }
+.custom-cat-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); min-width: 0; }
+.custom-cat-row > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.custom-cat-row input { width: 76px; flex: none; height: 40px; text-align: center; font-weight: 700; }
+.custom-cat-row .custom-cat-amt { min-width: 96px; text-align: right; flex: none; font-size: 13px; color: var(--dim); white-space: nowrap; }
+.tpl-total-ok { color: var(--accent-bright); font-weight: 700; }
+.tpl-total-bad { color: var(--danger); font-weight: 700; }
 
 @media (min-width: 901px) {
   /* Desktop/PC saja: template dua kolom yang proporsional (5:7),

@@ -17,6 +17,56 @@
 
 'use strict';
 
+// ---------- Deteksi iOS (bug WebKit, perbaikan r3 ala Bulking Tracker) ----------
+// iPhone Safari merender <input type="date|month"> sebagai inline-flex
+// dengan box-sizing content-box: padding+border ditambahkan DI ATAS
+// width:100%/height:48px, jadi input meluber ke kanan dan lebih tinggi
+// dari input lain, dan teks tanggalnya ketengah. appearance:textfield
+// saja TIDAK memperbaiki ini (sudah dibuktikan di Bulking r2).
+// Tandai <body> dengan class is-ios supaya CSS bisa mengompensasi
+// hanya di iOS — engine lain sudah border-box dan tidak boleh tersentuh.
+// Dijalankan langsung saat script dimuat (script ada di akhir <body>,
+// jadi document.body sudah ada) supaya tidak ada kedipan layout, dan
+// dipanggil lagi di init() sebagai pengaman bila script dipindah.
+function markIOS() {
+  try {
+    if (typeof document === 'undefined' || !document.body) return;
+    const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+    const isIOS = /iPad|iPhone|iPod/.test(ua) ||
+      (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    // Jangan hanya percaya UA: kompensasi hanya benar bila browser ini
+    // BENAR-BENAR merender input date sebagai content-box. Diukur langsung
+    // dengan probe: input date vs input teks dengan gaya yang sama
+    // (width 200px, padding 12px, border 1px). Kalau date lebih lebar
+    // ~26px dari teks, berarti content-box. Tanpa pengecekan ini, UA
+    // iPhone di engine border-box (mis. WebKit Linux) akan salah
+    // dikompensasi dan input malah jadi terlalu kecil (294x26).
+    if (isIOS && dateInputIsContentBox()) document.body.classList.add('is-ios');
+  } catch (e) { /* abaikan — tanpa class, tampilan tetap seperti sebelumnya */ }
+}
+function dateInputIsContentBox() {
+  try {
+    if (typeof document === 'undefined' || !document.body) return false;
+    const mk = (type) => {
+      const el = document.createElement('input');
+      el.type = type;
+      el.setAttribute('aria-hidden', 'true');
+      el.tabIndex = -1;
+      el.style.cssText = 'position:absolute !important;left:-9999px !important;top:0 !important;width:200px !important;height:48px !important;padding:12px !important;border:1px solid #000 !important;margin:0 !important;';
+      return el;
+    };
+    const dateProbe = mk('date');
+    const textProbe = mk('text');
+    document.body.appendChild(dateProbe);
+    document.body.appendChild(textProbe);
+    const diff = dateProbe.offsetWidth - textProbe.offsetWidth;
+    dateProbe.remove();
+    textProbe.remove();
+    return diff >= 10;
+  } catch (e) { return false; }
+}
+markIOS();
+
 // ---------- Penyimpanan lokal ----------
 const STORE_KEY = 'tk-profiles-v1';
 function blankStore() { return { version: 1, activeProfileId: null, profiles: [] }; }
@@ -79,7 +129,19 @@ const TEMPLATES = [
     desc: 'Paling simpel: kebutuhan + keinginan maksimal 80%, 20% langsung disisihkan di awal bulan.',
     shares: { makan: 24, belanja: 16, transport: 9, langganan: 6, jajan: 9, hiburan: 8, lainnya: 8, 'dana-darurat': 20 } },
 ];
-function templateById(id) { return TEMPLATES.find((t) => t.id === id) || TEMPLATES[0]; }
+// ---------- Template custom (buatan sendiri, per profil) ----------
+// Disimpan di profile.customTemplates (di dalam store, jadi otomatis ikut
+// cadangan/pulihkan JSON dan tersimpan per profil). Satu profil boleh
+// punya beberapa template custom. shares = % dari pemasukan per kategori,
+// needs/wants/future = % pembagian grup — total keduanya harus 100.
+function customTemplates(p) { if (!p) return []; if (!Array.isArray(p.customTemplates)) p.customTemplates = []; return p.customTemplates; }
+function allTemplates(p) { return TEMPLATES.concat(customTemplates(p)); }
+function findTemplate(id, p) {
+  const list = allTemplates(p || profile);
+  return list.find((t) => t.id === id) || null;
+}
+function templateById(id) { return findTemplate(id) || TEMPLATES[0]; }
+function isCustomTemplate(id) { return !TEMPLATES.some((t) => t.id === id); }
 
 // ---------- Tanggal realtime (WIB) ----------
 const WIB_TZ = 'Asia/Jakarta';
@@ -624,22 +686,40 @@ function renderBudget() {
 function renderTemplates() {
   const income = parseFormatted($('templateIncome').value);
   const activeId = profileBudgets(profile)[viewMonth] ? profileBudgets(profile)[viewMonth].templateId : 'seimbang-klasik';
-  if (!selectedTemplateId || !TEMPLATES.some((t) => t.id === selectedTemplateId)) selectedTemplateId = activeId;
+  if (!selectedTemplateId || !findTemplate(selectedTemplateId, profile)) selectedTemplateId = activeId;
   const sel = templateById(selectedTemplateId);
   const ratioOf = (t) => t.ratio || (t.needs + ' / ' + t.wants + ' / ' + t.future);
   // --- Daftar kiri (ringkas, tanpa rincian kategori) ---
-  $('templateList').innerHTML = TEMPLATES.map((t) => {
+  // Template custom tampil di daftar yang sama, dengan badge "Custom"
+  // dan tombol Ubah/Hapus. Template bawaan tidak bisa diubah/dihapus.
+  $('templateList').innerHTML = allTemplates(profile).map((t) => {
     const bar = '<div class="split-bar"><span style="width:' + t.needs + '%"></span><span style="width:' + t.wants + '%"></span><span style="width:' + t.future + '%"></span></div>';
+    const custom = isCustomTemplate(t.id);
+    const actions = custom
+      ? '<div class="card-actions"><button class="btn secondary btn-sm" type="button" data-edit-custom="' + esc(t.id) + '">✎ Ubah</button>' +
+        '<button class="btn ghost btn-sm" type="button" data-del-custom="' + esc(t.id) + '">Hapus</button></div>'
+      : '';
     return '<div class="template-card' + (t.id === selectedTemplateId ? ' active' : '') + '" role="button" tabindex="0" data-select-template="' + esc(t.id) + '" aria-pressed="' + (t.id === selectedTemplateId) + '">' +
-      '<h3><span>' + esc(t.name) + '</span><span class="ratio">' + esc(ratioOf(t)) + '</span></h3>' +
+      '<h3><span>' + esc(t.name) + (custom ? '<span class="badge-custom">Custom</span>' : '') + '</span><span class="ratio">' + esc(ratioOf(t)) + '</span></h3>' +
       '<p class="muted small">' + esc(t.desc) + '</p>' + bar +
-      '<div class="split-legend"><span>● Kebutuhan ' + t.needs + '%</span><span>● Keinginan ' + t.wants + '%</span><span>● Masa Depan ' + t.future + '%</span></div></div>';
+      '<div class="split-legend"><span>● Kebutuhan ' + t.needs + '%</span><span>● Keinginan ' + t.wants + '%</span><span>● Masa Depan ' + t.future + '%</span></div>' + actions + '</div>';
   }).join('');
   $('templateList').querySelectorAll('[data-select-template]').forEach((el) => {
     const pick = () => { selectedTemplateId = el.getAttribute('data-select-template'); renderTemplates(); };
     el.addEventListener('click', pick);
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
   });
+  // Tombol Ubah/Hapus di kartu custom: jangan ikut memilih template.
+  $('templateList').querySelectorAll('[data-edit-custom]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openCustomEditor(b.getAttribute('data-edit-custom')); }));
+  $('templateList').querySelectorAll('[data-del-custom]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    // Hapus dua langkah (tanpa confirm() — tidak andal di semua browser):
+    // klik pertama mempersenjatai tombol, klik kedua dalam 4 detik menghapus.
+    if (b.getAttribute('data-armed') === '1') { deleteCustomTemplate(b.getAttribute('data-del-custom')); return; }
+    b.setAttribute('data-armed', '1');
+    b.textContent = 'Yakin hapus?';
+    setTimeout(() => { if (b.isConnected) { b.removeAttribute('data-armed'); b.textContent = 'Hapus'; } }, 4000);
+  }));
   // --- Panel detail kanan (template yang dipilih) ---
   const limits = templateLimits(sel, income).limits;
   const groupBlock = (g) => {
@@ -667,6 +747,133 @@ function renderTemplates() {
     saveStore(); renderBudget(); renderTemplates();
     toast('Template ' + sel.name + ' dipakai untuk ' + monthLabel(viewMonth) + '.');
   };
+  // Template custom yang dipilih: tampilkan tombol Ubah/Hapus di panel detail.
+  const detailActions = $('customTplDetailActions');
+  if (detailActions) detailActions.classList.toggle('hidden', !isCustomTemplate(sel.id));
+}
+
+// ---------- Editor template custom ----------
+// Satu template custom boleh dibuat beberapa, masing-masing punya nama
+// sendiri. Pembagian grup dan % kategori diedit di editor ini; total
+// pembagian grup harus 100% dan % kategori tiap grup harus sama dengan
+// % grupnya — dicek langsung saat mengetik (total live + peringatan
+// merah) dan dicek lagi saat Simpan. Setelah disimpan, template custom
+// dipakai persis seperti template bawaan (pilih -> lihat detail ->
+// Pakai template), dan aturan rebalance tetap berlaku karena batas
+// budget yang dihasilkan berasal dari templateLimits() yang sama.
+let editingCustomId = null;
+const CUSTOM_DEFAULT = { needs: 50, wants: 30, future: 20, shares: { makan: 22, belanja: 15, transport: 8, langganan: 5, jajan: 10, hiburan: 10, lainnya: 10, 'dana-darurat': 20 } };
+function customEditorValues() {
+  const name = ($('customTplName').value || '').trim();
+  const groups = {};
+  document.querySelectorAll('#customTplGroups [data-group-pct]').forEach((el) => { groups[el.getAttribute('data-group-pct')] = Number(el.value) || 0; });
+  const shares = {};
+  document.querySelectorAll('#customTplCats [data-cat-pct]').forEach((el) => { shares[el.getAttribute('data-cat-pct')] = Number(el.value) || 0; });
+  return { name, groups, shares };
+}
+function validateCustom(values) {
+  if (!values.name) return 'Isi nama template dulu (mis. "Template Ku").';
+  const g = values.groups;
+  if (!['needs', 'wants', 'future'].every((k) => Number.isFinite(g[k]) && g[k] >= 0 && g[k] <= 100)) return 'Pembagian tiap grup harus angka 0–100.';
+  const total = g.needs + g.wants + g.future;
+  if (total !== 100) return 'Total pembagian harus 100% (sekarang ' + total + '%).';
+  for (const grp of ['needs', 'wants', 'future']) {
+    const sum = GROUP_CATS[grp].reduce((s, id) => s + (values.shares[id] || 0), 0);
+    if (sum !== g[grp]) return 'Total % kategori ' + GROUPS[grp] + ' harus sama dengan ' + g[grp] + '% (sekarang ' + sum + '%).';
+    for (const id of GROUP_CATS[grp]) {
+      if (!(values.shares[id] >= 0 && values.shares[id] <= 100)) return '% kategori harus angka 0–100.';
+    }
+  }
+  return null;
+}
+function updateCustomTotals() {
+  const v = customEditorValues();
+  const income = parseFormatted($('templateIncome').value);
+  const total = v.groups.needs + v.groups.wants + v.groups.future;
+  const gt = $('customTplGroupTotal');
+  if (gt) {
+    gt.innerHTML = 'Total pembagian: <span class="' + (total === 100 ? 'tpl-total-ok' : 'tpl-total-bad') + '">' + total + '%</span>' + (total === 100 ? ' — sudah 100%, bisa disimpan.' : ' — harus 100% untuk bisa disimpan.');
+  }
+  const ct = $('customTplCatTotal');
+  if (ct) {
+    const parts = ['needs', 'wants', 'future'].map((grp) => {
+      const sum = GROUP_CATS[grp].reduce((s, id) => s + (v.shares[id] || 0), 0);
+      const ok = sum === v.groups[grp];
+      return GROUPS[grp] + ' ' + sum + '%/' + v.groups[grp] + '% ' + (ok ? '✓' : '✗');
+    });
+    const allOk = ['needs', 'wants', 'future'].every((grp) => GROUP_CATS[grp].reduce((s, id) => s + (v.shares[id] || 0), 0) === v.groups[grp]);
+    ct.innerHTML = 'Total % kategori per grup: ' + parts.join(' · ') + ' — <span class="' + (allOk ? 'tpl-total-ok' : 'tpl-total-bad') + '">' + (allOk ? 'sudah cocok.' : 'harus cocok dengan % grupnya.') + '</span>';
+  }
+  // Perbarui perkiraan Rp tiap kategori mengikuti pemasukan sebulan.
+  document.querySelectorAll('#customTplCats [data-cat-pct]').forEach((el) => {
+    const amt = el.closest('.custom-cat-row').querySelector('.custom-cat-amt');
+    if (amt) amt.textContent = fmtRp(income * (Number(el.value) || 0) / 100);
+  });
+}
+function renderCustomEditorInputs(values) {
+  const gWrap = $('customTplGroups');
+  gWrap.innerHTML = ['needs', 'wants', 'future'].map((grp) =>
+    '<label>' + GROUPS[grp] + ' (%)<input type="number" min="0" max="100" step="1" inputmode="numeric" data-group-pct="' + grp + '" value="' + values.groups[grp] + '"></label>').join('');
+  const cWrap = $('customTplCats');
+  cWrap.innerHTML = ['needs', 'wants', 'future'].map((grp) => {
+    const rows = GROUP_CATS[grp].map((id) => {
+      const c = CATS.find((x) => x.id === id);
+      return '<div class="custom-cat-row"><span>' + esc(c.label) + '</span>' +
+        '<input type="number" min="0" max="100" step="1" inputmode="numeric" data-cat-pct="' + id + '" value="' + (values.shares[id] || 0) + '" aria-label="% ' + esc(c.label) + '">' +
+        '<span>%</span><span class="custom-cat-amt"></span></div>';
+    }).join('');
+    return '<div class="custom-cat-group">' + GROUPS[grp] + '</div>' + rows;
+  }).join('');
+  gWrap.querySelectorAll('input').forEach((el) => el.addEventListener('input', updateCustomTotals));
+  cWrap.querySelectorAll('input').forEach((el) => el.addEventListener('input', updateCustomTotals));
+}
+function openCustomEditor(id) {
+  editingCustomId = id || null;
+  const existing = id ? findTemplate(id, profile) : null;
+  const base = existing && isCustomTemplate(existing.id) ? existing : null;
+  $('customTplEditorTitle').textContent = base ? 'Ubah template: ' + base.name : 'Buat template sendiri';
+  $('customTplName').value = base ? base.name : '';
+  const values = base
+    ? { name: base.name, groups: { needs: base.needs, wants: base.wants, future: base.future }, shares: Object.assign({}, base.shares) }
+    : { name: '', groups: { needs: CUSTOM_DEFAULT.needs, wants: CUSTOM_DEFAULT.wants, future: CUSTOM_DEFAULT.future }, shares: Object.assign({}, CUSTOM_DEFAULT.shares) };
+  renderCustomEditorInputs(values);
+  $('customTplError').classList.add('hidden');
+  show($('customTplEditor'), true);
+  updateCustomTotals();
+  $('customTplEditor').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  $('customTplName').focus();
+}
+function saveCustomTemplate() {
+  const v = customEditorValues();
+  const err = validateCustom(v);
+  const errEl = $('customTplError');
+  if (err) { errEl.textContent = err; errEl.classList.remove('hidden'); return; }
+  errEl.classList.add('hidden');
+  const list = customTemplates(profile);
+  if (editingCustomId) {
+    const t = list.find((x) => x.id === editingCustomId);
+    if (t) { t.name = v.name; t.needs = v.groups.needs; t.wants = v.groups.wants; t.future = v.groups.future; t.shares = v.shares; }
+  } else {
+    const t = { id: 'custom-' + uid(), name: v.name, needs: v.groups.needs, wants: v.groups.wants, future: v.groups.future, desc: 'Template custom buatan sendiri — pembagian dan kategori ditentukan sendiri.', shares: v.shares };
+    list.push(t);
+    editingCustomId = t.id;
+  }
+  saveStore();
+  selectedTemplateId = editingCustomId;
+  show($('customTplEditor'), false);
+  renderTemplates();
+  toast('Template "' + v.name + '" disimpan.');
+}
+function deleteCustomTemplate(id) {
+  const list = customTemplates(profile);
+  const t = list.find((x) => x.id === id);
+  if (!t || !isCustomTemplate(id)) return;
+  customTemplates(profile).splice(list.indexOf(t), 1);
+  saveStore();
+  if (selectedTemplateId === id) selectedTemplateId = 'seimbang-klasik';
+  show($('customTplEditor'), false);
+  renderTemplates();
+  toast('Template "' + t.name + '" dihapus.');
 }
 
 // ---------- Dialog ubah budget ----------
@@ -1155,6 +1362,7 @@ function importBackup(file) {
 // ---------- Init (browser) ----------
 function init() {
   if (typeof document === 'undefined') return;
+  markIOS();
   try {
     if (!window.localStorage) showLoadError('Penyimpanan lokal tidak tersedia di browser ini.');
   } catch (e) { showLoadError('Penyimpanan lokal tidak tersedia di browser ini.'); }
@@ -1249,6 +1457,23 @@ function init() {
   attachThousandsInput($('templateIncome'));
   attachThousandsInput($('txAmount'));
   attachThousandsInput($('budgetEditAmount'));
+  // Template custom: buat / ubah / hapus (per profil, tersimpan di localStorage).
+  $('newCustomTplBtn').addEventListener('click', () => openCustomEditor(null));
+  $('customTplSave').addEventListener('click', saveCustomTemplate);
+  $('customTplCancel').addEventListener('click', () => { show($('customTplEditor'), false); editingCustomId = null; });
+  $('customTplFillBtn').addEventListener('click', () => {
+    const v = customEditorValues();
+    renderCustomEditorInputs({ name: v.name, groups: { needs: CUSTOM_DEFAULT.needs, wants: CUSTOM_DEFAULT.wants, future: CUSTOM_DEFAULT.future }, shares: Object.assign({}, CUSTOM_DEFAULT.shares) });
+    updateCustomTotals();
+  });
+  $('customTplEditBtn').addEventListener('click', () => { if (selectedTemplateId) openCustomEditor(selectedTemplateId); });
+  $('customTplDeleteBtn').addEventListener('click', (e) => {
+    const b = e.currentTarget;
+    if (b.getAttribute('data-armed') === '1') { deleteCustomTemplate(selectedTemplateId); return; }
+    b.setAttribute('data-armed', '1');
+    b.textContent = 'Yakin hapus template ini?';
+    setTimeout(() => { if (b.isConnected) { b.removeAttribute('data-armed'); b.textContent = 'Hapus template ini'; } }, 4000);
+  });
   // Budget
   $('templateIncome').addEventListener('input', renderTemplates);
   $('budgetEditAmount').addEventListener('input', updateBudgetPreview);
@@ -1288,6 +1513,7 @@ if (typeof document !== 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     TEMPLATES, CATS, templateLimits, rebalanceGroup, rebalancePreview, groupTotal,
+    templateById, findTemplate, allTemplates, customTemplates, validateCustom,
     todayStr, currentMonthStr, isFutureDate, isFutureMonth, shiftMonth, monthLabel,
     fmtRp, fmtDateId, buildXlsx, buildCsv, buildPdf, pdfFromLines, buildZip, crc32,
     monthTotals, categoryActual, reportData, formatThousands, parseFormatted, digitsOnly, fmtRpShort,
