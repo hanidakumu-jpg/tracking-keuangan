@@ -103,13 +103,21 @@ h3 { font-size: 17px; font-weight: 700; margin: 0 0 10px; }
 label { display: block; font-size: 13px; font-weight: 600; color: var(--dim); margin-bottom: 4px; min-width: 0; }
 label input, label select, input[type="search"] { display: block; width: 100%; max-width: 100%; margin-top: 4px; }
 input, select { min-width: 0; width: 100%; max-width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font-size: 16px; height: 48px; box-sizing: border-box; }
-/* Input tanggal/bulan TIDAK BOLEH LEWAT BATAS kartu (bug seperti Bulking):
-   date/month input di iOS Safari punya lebar min-content besar (teks
-   tanggal + ikon kalender) sehingga mendorong kartu dan memunculkan
-   scroll horizontal. Ditahan dengan: width/max-width 100%, min-width 0
-   di SEMUA rantai (label, grid item, kartu), box-sizing border-box,
-   appearance textfield, dan overflow-x clip di kartu/container. */
-input[type="date"], input[type="month"] { appearance: textfield; -webkit-appearance: textfield; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; overflow: hidden; text-align: left; }
+/* Input tanggal/bulan HARUS total 48px (sama seperti input & tombol lain)
+   di SEMUA engine — TANPA bergantung pada deteksi iOS/probe.
+   Pelajaran dari screenshot Pochiie 10 Des 11.57: lebar sudah aman
+   (kompensasi lebar berbasis UA saja jalan), TAPI tinggi tetap ~74px:
+   kompensasi tinggi lama hanya aktif lewat body.is-ios, dan probe
+   content-box ternyata TIDAK menyala di iPhone asli — jadi height:48px
+   dihitung sebagai content-height (48 + padding 24 + border 2 = 74px).
+   Maka sekarang tinggi dibuat deterministik: paksa box-sizing:
+   content-box + height:22px + padding:12px + border:1px, totalnya
+   22+24+2 = 48px TEPAT di engine apa pun, dan width calc(100%-26px)
+   supaya total lebar = 100% tepat. line-height:22px membuat teks
+   ("Desember 2026" / "10 Des 2026") rata tengah secara vertikal.
+   Aturan body.is-ios / body.ios-ua di bawah ini tetap ada sebagai
+   pengaman lapis kedua (nilainya sama, jadi tidak pernah merusak). */
+input[type="date"], input[type="month"] { appearance: textfield; -webkit-appearance: textfield; box-sizing: content-box; width: calc(100% - 26px); max-width: calc(100% - 26px); height: 22px; min-height: 0; line-height: 22px; padding: 12px; min-width: 0; text-overflow: ellipsis; overflow: hidden; text-align: left; }
 /* Teks tanggal di iOS dirender terpusat oleh native datetime-edit;
    paksa rata kiri dan boleh menyusut di bawah min-content-nya. */
 input[type="date"]::-webkit-datetime-edit, input[type="month"]::-webkit-datetime-edit { min-width: 0; text-align: left; }
@@ -124,17 +132,11 @@ input[type="date"]::-webkit-datetime-edit-fields-wrapper, input[type="month"]::-
    26px horizontal / 26px vertikal, bukan 30px/22px seperti di Bulking
    yang paddingnya 10px/14px). appearance:textfield saja TIDAK
    memperbaiki ini — di simulasi yang sama input tetap 318x74.
-   Maka di iOS saja kurangi tepat sebesar padding+border supaya totalnya
-   kembali 100% x 48px — sama persis dengan input teks di sebelahnya
-   (Catatan). Hanya aktif bila body.is-ios; engine lain (border-box)
-   tidak tersentuh — tanpa kelas ini, aturan yang sama akan membuat
-   input jadi terlalu kecil. Kelas is-ios sendiri hanya ditambahkan
-   bila UA iOS DAN probe runtime mengukur input date benar-benar
-   content-box (lihat markIOS()/dateInputIsContentBox() di app.js),
-   jadi UA iPhone di engine border-box tidak pernah salah dikompensasi.
-   Picker native iOS tetap jalan (tanpa appearance:none), dan .card
-   diberi overflow:hidden supaya sisa luapan apa pun tidak pernah
-   keluar dari kartu. */
+   Ketinggian dan lebar total 48px kini dijamin oleh aturan utama di
+   atas (content-box + height:22px + width:calc(100%-26px)) di SEMUA
+   engine, tanpa menunggu class ini — aturan di bawah ini tinggal
+   pengaman lapis kedua yang nilainya sama, jadi tidak pernah merusak
+   walau class-nya aktif. */
 body.is-ios input[type="date"],
 body.is-ios input[type="month"] { width: calc(100% - 26px); height: 22px; min-height: 0; }
 body.is-ios .card { overflow: hidden; }
@@ -163,8 +165,11 @@ input[type="date"]::-webkit-calendar-picker-indicator, input[type="month"]::-web
 @supports (-webkit-touch-callout: none) {
   /* Kompensasi khusus iOS Safari: paksa lebar date/month input mengikuti
      grid, bukan lebar min-content bawaannya; teks tanggal boleh terpotong
-     dengan ellipsis daripada mendorong kartu keluar. */
-  input[type="date"], input[type="month"] { width: 100%; max-width: 100%; min-width: 0; font-size: 15px; }
+     dengan ellipsis daripada mendorong kartu keluar. PENTING: lebar
+     tetap calc(100% - 26px), BUKAN 100% — karena input date/month kini
+     box-sizing: content-box (lihat aturan utama di atas), width:100%
+     akan membuat totalnya 100%+26px dan meluber lagi ke kanan. */
+  input[type="date"], input[type="month"] { width: calc(100% - 26px); max-width: calc(100% - 26px); min-width: 0; font-size: 15px; }
   .cat-note-row, .report-actions { min-width: 0; }
   .report-actions label { overflow: hidden; }
   .month-nav { min-width: 0; max-width: 100%; }
@@ -328,7 +333,10 @@ canvas { width: 100%; height: auto; display: block; }
 
 /* ---------- Laporan: tombol download tidak mepet ---------- */
 .report-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
-.report-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.report-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; align-items: end; }
+/* align-items:end: tombol download tidak ikut meregang setinggi baris
+   (baris berisi label "Bulan" + input 48px = ~72px) — tombol tetap
+   setinggi alaminya (52px) dan sejajar dengan field Bulannya. */
 .report-actions > * { min-width: 0; }
 .report-actions label { margin-bottom: 0; overflow: hidden; }
 /* Label pemilih bulan tidak boleh dilewati input-nya: overflow:hidden di

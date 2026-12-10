@@ -21,7 +21,7 @@
 // samakan dengan ?v= di index.html (styles.css + app.js). Footer halaman
 // menampilkan versi ini, jadi Pochiie bisa memastikan HP-nya memuat
 // file terbaru, bukan cache lama.
-const APP_VERSION = '2026.12.10-3';
+const APP_VERSION = '2026.12.10-4';
 
 // ---------- Deteksi iOS (bug WebKit, perbaikan r3 ala Bulking Tracker) ----------
 // iPhone Safari merender <input type="date|month"> sebagai inline-flex
@@ -40,10 +40,13 @@ const APP_VERSION = '2026.12.10-3';
 //    Dipakai untuk kompensasi TINGGI (height 22px) — yang ini tidak
 //    boleh salah, karena di engine border-box tinggi 22px akan membuat
 //    input jadi terlalu pendek.
-// Probe membandingkan input date vs teks dengan gaya yang sama (lihat
-// dateInputIsContentBox): jangan paksa box-sizing inline di probe,
-// karena !important inline mengalahkan perilaku content-box bawaan UA
-// dan probe jadi selalu negatif (sudah terbukti di WebKit).
+// CATATAN v2026.12.10-4: tinggi & lebar total 48px input date/month
+// kini dijamin oleh CSS (content-box + height:22px + width:calc(100%-26px))
+// di SEMUA engine — tidak lagi bergantung pada probe/class di bawah ini.
+// Probe & class dipertahankan sebagai sinyal/pengaman saja: di iPhone
+// asli probe ternyata tidak menyala (field bulan tetap ~74px di
+// screenshot Pochiie 10 Des 11.57), jadi perbaikan tidak boleh menunggu
+// probe lagi.
 // markIOS() dipanggil langsung saat script dimuat, di init(), dan
 // diulang saat window load + pageshow + 600ms kemudian, supaya
 // perbaikan tetap aktif walau CSS/UA terlambat tersedia.

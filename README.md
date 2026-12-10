@@ -1,12 +1,12 @@
-# Tracking Keuangan (GitHub Pages, TANPA LOGIN)
+# Tracking Keuangan — Paket Siap Hosting (GitHub Pages, TANPA LOGIN)
 
 Web tracking keuangan berbahasa Indonesia, **tanpa login, tanpa akun, tanpa server**: buka web, buat profil dengan nama tampilan saja, dan datanya tersimpan di perangkat masing-masing — terpisah per profil.
 
 > **Judul aplikasi:** “Laporan Keuangan username” — username ditulis langsung tanpa kurung di belakang judul, misalnya “Laporan Keuangan Pochiie”.
 >
-> **Versi paket ini: v2026.12.10-3** — tertulis juga di footer halaman web, jadi bisa dicek apakah HP sudah memuat file terbaru. Kalau footer masih menampilkan versi lama setelah upload, berarti browser masih memakai cache lama — lihat “Setelah upload, tampilan masih lama” di Troubleshooting.
+> **Versi paket ini: v2026.12.10-4** — tertulis juga di footer halaman web, jadi bisa dicek apakah HP sudah memuat file terbaru. Kalau footer masih menampilkan versi lama setelah upload, berarti browser masih memakai cache lama — lihat “Setelah upload, tampilan masih lama” di Troubleshooting.
 
-## Desain
+## Desain (harus sama persis dengan rancangan yang disetujui)
 
 - **Tema default Hijau Gelap:** latar gelap kehijauan, kartu saldo hijau teal dengan kilau terang di kanan atas, teks putih, Pemasukan bertitik hijau dan Pengeluaran bertitik merah muda.
 - **Layout dua kolom di desktop** (persis screenshot versi final): kiri kartu saldo + Pengeluaran per kategori + Riwayat transaksi; kanan Catat transaksi + Budget bulan ini. Di HP jadi satu kolom.
@@ -150,6 +150,6 @@ jobs:
 | Laporan bulanan semua 0 / kosong | Itu normal kalau bulan yang dipilih belum ada transaksi — isi transaksi dulu lalu unduh lagi. |
 | Tampilan berantakan di HP | Pastikan membuka URL Pages (bukan membuka `index.html` langsung dari file explorer tanpa server). |
 | Input Tanggal di iPhone melebar/terpotong | `styles.css` memakai `appearance: textfield` + `width/max-width 100%`, `min-width: 0` di semua rantai (label, grid, kartu), `box-sizing: border-box`, dan `overflow-x: clip` di kartu/container, plus kompensasi khusus iOS (deteksi UA + probe content-box + kompensasi lebar berbasis UA saja + `overflow: hidden` di label/baris/kartu sebagai pengaman lapis kedua) — mengetuk field tetap membuka date picker iOS. Kalau masih terlihat lama, lihat baris “Setelah upload, tampilan masih lama” di bawah — kemungkinan besar file lama masih di-cache. |
-| Setelah upload, tampilan/fitur masih lama (tanggal masih bisa pilih masa depan, kolom masih meluber, dsb.) | **PENTING — ini hampir selalu cache, bukan bug baru.** `index.html` memuat `styles.css?v=20261210-3` dan `app.js?v=20261210-3` (angka `?v=` naik tiap rilis) supaya browser memuat file baru, tapi HTML-nya sendiri bisa masih di-cache. Lakukan ini berurutan: (1) cek footer halaman — harus tertulis **v2026.12.10-3**; kalau masih versi lama, file baru belum termuat. (2) Tutup tab sepenuhnya, buka tab **Private** baru, lalu buka URL Pages dari sana. (3) Kalau masih lama juga, tunggu ~10 menit (cache GitHub Pages) lalu ulangi langkah 2. Jangan menilai perbaikan sebelum footer menampilkan versi terbaru. |
+| Setelah upload, tampilan/fitur masih lama (tanggal masih bisa pilih masa depan, kolom masih meluber, dsb.) | **PENTING — ini hampir selalu cache, bukan bug baru.** `index.html` memuat `styles.css?v=20261210-4` dan `app.js?v=20261210-4` (angka `?v=` naik tiap rilis) supaya browser memuat file baru, tapi HTML-nya sendiri bisa masih di-cache. Lakukan ini berurutan: (1) cek footer halaman — harus tertulis **v2026.12.10-4**; kalau masih versi lama, file baru belum termuat. (2) Tutup tab sepenuhnya, buka tab **Private** baru, lalu buka URL Pages dari sana. (3) Kalau masih lama juga, tunggu ~10 menit (cache GitHub Pages) lalu ulangi langkah 2. Jangan menilai perbaikan sebelum footer menampilkan versi terbaru. |
 | Tema kembali ke Hijau Gelap setelah reload | Tema tersimpan di kunci global `tk-theme-v1` dan per profil. Kalau membuka tanpa profil aktif, tema terakhir yang dipilih tetap dipakai (tidak lagi kembali ke bawaan). |
 | Profil kedua melihat data profil pertama | Seharusnya tidak terjadi — data tiap profil terpisah total di localStorage. Kalau terjadi, kirim screenshot daftar profil + dashboard-nya. |
