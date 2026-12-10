@@ -1,0 +1,144 @@
+# Tracking Keuangan — Paket Siap Hosting (GitHub Pages, TANPA LOGIN)
+
+Web tracking keuangan berbahasa Indonesia, **tanpa login, tanpa akun, tanpa server**: buka web, buat profil dengan nama tampilan saja, dan datanya tersimpan di perangkat masing-masing — terpisah per profil.
+
+> **Judul aplikasi:** “Laporan Keuangan (username)” — username di dalam kurung diganti nama profil yang sedang aktif, misalnya “Laporan Keuangan (Pochiie)”.
+
+## Desain (harus sama persis dengan rancangan yang disetujui)
+
+- **Tema default Hijau Gelap:** latar gelap kehijauan, kartu saldo hijau teal dengan kilau terang di kanan atas, teks putih, Pemasukan bertitik hijau dan Pengeluaran bertitik merah muda.
+- **Pemilih bulan** `< Desember 2026 >` dengan label bulan lebar tetap 132px rata tengah, jadi tombol ‹ › tidak bergeser saat pindah bulan.
+- **Bottom nav di HP:** Beranda / Budget / Laporan / Profil.
+- **Tema bisa diganti** (di header dan di tab Profil): **Hijau Gelap** (bawaan), **Terang**, dan **Sage / Lime** ala Bulking Tracker (latar `#eef0e6`, hijau zaitun `#5c8a00`, lime `#86c400`). Tema mengganti seluruh aplikasi dan tersimpan per profil di perangkat ini — tetap dipakai setelah halaman dimuat ulang.
+
+## Cara data tersimpan
+
+- Semua profil + data disimpan di satu kunci localStorage: `tk-profiles-v1`.
+- Satu perangkat bisa punya **banyak profil** (mis. “Pochiie”, “Budi”). Tiap profil punya data sendiri yang **terpisah total**: transaksi, budget per bulan, template yang dipakai, dan tema. Ganti profil → dashboard dan semua log langsung berubah ke data profil itu. Profil aktif terakhir diingat, jadi membuka web lagi langsung masuk ke profil itu.
+- Buat profil cukup dengan **Nama tampilan** saja — tanpa username, tanpa kata sandi, tanpa email.
+
+**Konsekuensi yang harus dipahami:** data hanya ada di perangkat/browser tempat profil dibuat. Ganti HP, ganti browser, atau hapus cache → data hilang, kecuali sudah dicadangkan (lihat “Cadangan data” di bawah). Data tidak ikut ke perangkat lain karena tidak ada akun yang mengikatnya.
+
+## Fitur
+
+- **Profil tanpa login:** pilih/buat profil di halaman awal. Judul berubah jadi “Laporan Keuangan (nama profil)”.
+- **Catat transaksi:** tanggal (WIB), jenis Pemasukan/Pengeluaran, kategori, jumlah Rupiah, catatan. Bisa hapus transaksi. Cari dan saring Semua / Pemasukan / Pengeluaran.
+- **Tanggal realtime WIB, tanpa tanggal masa depan:** semua tanggal default memakai tanggal WIB (`Asia/Jakarta`, bukan UTC). Input tanggal punya batas `max` = hari ini dan pemilih bulan punya `max` = bulan berjalan; batas dicek ulang tiap 30 detik, saat kembali ke tab, dan saat fokus kembali ke jendela. Tanggal/bulan masa depan yang diketik manual ditolak dengan **pesan merah** dan tidak tersimpan.
+- **Pemilih bulan:** bisa ke bulan-bulan sebelumnya; tombol › **mati** di bulan berjalan (Desember 2026).
+- **Riwayat max 10 per halaman:** tombol panah kiri/kanan, titik halaman, indikator “Halaman 1 dari 2 · 1–10 dari 11 transaksi”, dan **geser (swipe) kiri/kanan** di HP. Tinggi daftar **terkunci setinggi 10 baris** di Semua, Pemasukan, dan Pengeluaran — tidak mengecil walau halamannya cuma berisi 1 transaksi.
+- **Grafik pengeluaran per kategori** (canvas, tanpa library) + batang per kategori.
+- **Budget bulan ini:** sisa budget tiap kategori, bisa diubah manual lewat tombol **Ubah**.
+- **6 template budget** (nama sudah dirapikan): **Seimbang Klasik 50/30/20** (bawaan, mengikuti contoh Februari), **Fokus Tabungan 40/30/30**, **Awal Mandiri 60/25/15**, **Siaga Fleksibel 50/20/30**, **Langkah Ringan 60/30/10**, **Sisihkan Dulu 80/20**. Masing-masing punya bar pembagian Kebutuhan/Keinginan/Masa Depan, rincian per kategori dari input pemasukan sebulan, dan tombol **Pakai template** yang menerapkan batas ke budget bulan ini.
+- **Rebalance (aturan Pochiie):** kalau satu kategori budget diubah saat template aktif, kategori lain **di grup yang sama** disesuaikan otomatis secara proporsional supaya **total grup tetap**. Contoh: Langganan Rp75.000 → Rp340.000, maka Makan jadi Rp200.000, Belanja Rp137.000, Transport Rp73.000 — total Kebutuhan tetap Rp750.000. Sebelum disimpan ada **pratinjau penyesuaian**; nilai yang melebihi total grup **ditolak dengan penjelasan**. Menurunkan satu kategori akan menaikkan kategori lain di grupnya.
+- **Laporan bulanan (.xlsx asli, PDF, CSV):** pilih bulan lalu unduh. File Excel adalah **.xlsx asli** (dibuat murni di JS, tanpa library CDN — tidak ada peringatan “format dan ekstensi tidak cocok” seperti file `.xls` palsu). Satu sheet bersih yang mencakup semuanya: ringkasan bulan, % rincian, ringkasan pendapatan, arus kas, tabel Kebutuhan/Keinginan/Masa Depan (direncanakan vs aktual), grafik Direncanakan vs Aktual + pie Rincian Aktual + grafik saldo selebar tabel (label tanggal tiap 5 hari, miring), rincian pengeluaran, dan daftar transaksi lengkap dengan total. Kolom Rupiah dilebarkan dan tanpa desimal sehingga tidak ada lagi `###`. Layout disusun ulang supaya rapi — **tidak menyalin file spreadsheet salinan 50/30/20 apa adanya**.
+- **Cadangan data (.json) — penting, di tab Profil:** tombol **Cadangkan data (.json)** mengunduh SEMUA profil + data di perangkat ini dalam satu file. Tombol **Pulihkan cadangan (.json)** membaca file itu kembali (profil baru ditambah, profil dengan id sama diperbarui). **Pakai ini untuk pindah HP:** di HP lama, unduh cadangan → kirim file-nya ke HP baru → di HP baru, buka web lalu Pulihkan cadangan. Tanpa cadangan, data tidak bisa pindah HP.
+- **Pesan error merah yang terlihat** bila ada yang gagal dimuat — aplikasi tidak pernah gagal diam-diam.
+
+## Teknologi
+
+Frontend statis tanpa build step (`index.html` + `styles.css` + `app.js`), **tanpa backend, tanpa database server, tanpa CDN**. Semua path aset relatif (`./styles.css`, `./app.js`) supaya jalan di subpath GitHub Pages `https://<username>.github.io/<repo>/`.
+
+## Struktur file
+
+```
+tracking-keuangan-hosting/
+├── index.html                  # Aplikasi (pilih profil, beranda, budget, laporan, profil)
+├── styles.css                  # 3 tema: Hijau Gelap (bawaan) / Terang / Sage-Lime, bottom nav
+├── app.js                      # Semua logika: profil localStorage, transaksi, budget, template, rebalance, export Excel/PDF/CSV, cadangan JSON
+├── .github/workflows/deploy-pages.yml   # Deploy otomatis ke GitHub Pages tiap push ke main
+└── README.md                   # File ini
+```
+
+---
+
+## Langkah 1 — Buat repo GitHub baru
+
+1. Di GitHub, klik **New repository**.
+2. Nama repo misalnya `tracking-keuangan` — boleh publik atau privat (Pages gratis untuk keduanya).
+3. Klik **Create repository**. **Jangan** centang “Add a README file” (nanti bentrok dengan README di paket ini).
+
+## Langkah 2 — Upload semua file ini ke repo
+
+> ⚠️ **Folder `.github` tidak bisa di-upload lewat drag-drop** — GitHub menolak folder tersembunyi (“This file is hidden”). Jadi folder `.github/workflows/deploy-pages.yml` harus dibuat **manual** di GitHub (lihat langkah 3 di bawah). File lain (`index.html`, `styles.css`, `app.js`, `README.md`) bisa di-upload biasa.
+
+**Cara A — lewat web GitHub (paling gampang):**
+1. Buka repo baru → klik **Add file → Upload files**.
+2. Seret file `index.html`, `styles.css`, `app.js`, dan `README.md` dari folder paket ini (jangan sertakan folder `.github` di seretan ini).
+3. Klik **Commit changes**.
+
+**Cara B — lewat git di komputer:**
+```bash
+git init
+git add index.html styles.css app.js README.md
+git commit -m "Tracking Keuangan: versi final tanpa login"
+git branch -M main
+git remote add origin https://github.com/<username>/tracking-keuangan.git
+git push -u origin main
+```
+Ganti `<username>` dengan username GitHub-mu dan `tracking-keuangan` dengan nama repomu.
+
+## Langkah 3 — Buat file workflow `.github/workflows/deploy-pages.yml` secara manual
+
+1. Di repo, klik **Add file → Create new file**.
+2. Di kotak nama file, ketik persis: `.github/workflows/deploy-pages.yml` (GitHub akan membuat foldernya otomatis).
+3. Salin-tempel isi file `.github/workflows/deploy-pages.yml` dari paket ini ke editor itu.
+4. Klik **Commit changes**.
+
+Isi file itu (untuk referensi cepat):
+```yaml
+name: Deploy ke GitHub Pages
+on:
+  push: { branches: ["main"] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: "pages", cancel-in-progress: false }
+jobs:
+  deploy:
+    environment: { name: github-pages, url: ${{ steps.deployment.outputs.page_url }} }
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: "." }
+      - uses: actions/deploy-pages@v4
+        id: deployment
+```
+
+## Langkah 4 — Aktifkan GitHub Pages
+
+1. Buka repo di GitHub → **Settings → Pages**.
+2. Di **Build and deployment → Source**, pilih **GitHub Actions** (bukan “Deploy from a branch”).
+3. Push apa pun ke branch `main` (atau jalankan workflow manual di tab **Actions**) — workflow akan men-deploy otomatis.
+4. Tunggu sampai workflow hijau, lalu buka URL-mu:
+   `https://<username>.github.io/<repo>/`
+
+## Langkah 5 — Cara pakai (tanpa login)
+
+1. Buka URL GitHub Pages-mu. Halaman awal menampilkan “LAPORAN KEUANGAN (USERNAME).”
+2. Buat profil pertama: isi **Nama tampilan** (misalnya `Pochiie`), klik **Buat profil** → judul berubah jadi “Laporan Keuangan (Pochiie)”.
+3. Di Beranda, catat pemasukan (mis. Gaji Rp6.500.000 tanggal hari ini) dan pengeluaran (mis. Makan Rp68.000) → saldo dan grafik langsung berubah, riwayat menampilkan transaksinya.
+4. Di tab **Budget**, coba template: isi pemasukan sebulan, klik **Pakai template Seimbang Klasik** → batas tiap kategori terisi. Coba **Ubah** Langganan jadi Rp340.000 → pratinjau menampilkan Makan Rp200.000, Belanja Rp137.000, Transport Rp73.000, total Kebutuhan tetap Rp750.000.
+5. Di tab **Laporan**, pilih bulan berjalan, klik **Download Excel (.xlsx)** — file harus terbuka di Excel **tanpa peringatan format**, satu sheet rapi berisi ringkasan, tabel kategori, grafik, dan daftar transaksi.
+6. Uji tema: di header, ganti tema ke **Terang** lalu ke **Sage / Lime** → seluruh aplikasi berubah warna; muat ulang halaman → tema yang dipilih tetap dipakai.
+7. Uji pemisahan profil: di tab **Profil**, buat profil kedua → dashboard dan riwayatnya harus kosong, tidak melihat data profil pertama. Beralih kembali ke profil pertama → datanya kembali seperti semula.
+8. Uji cadangan: di tab **Profil**, klik **Cadangkan data (.json)** dan simpan file-nya. Lalu (untuk tes) hapus profil atau bersihkan data browser, lalu **Pulihkan cadangan (.json)** dengan file tadi → profil dan datanya harus kembali.
+
+## Pindah HP (cadangan JSON)
+
+1. Di HP lama: tab **Profil → Cadangkan data (.json)** → simpan/kirim file `.json`-nya ke HP baru (mis. via chat/email/Drive).
+2. Di HP baru: buka web Tracking Keuangan → buat profil apa saja dulu (boleh nama apa saja) → tab **Profil → Pulihkan cadangan (.json)** → pilih file cadangan dari HP lama.
+3. Profil dan semua datanya dari HP lama muncul di HP baru. Profil yang tadi dibuat untuk membuka web boleh dihapus setelahnya.
+
+## Troubleshooting umum
+
+| Gejala | Penyebab & perbaikan |
+|---|---|
+| Halaman putih / 404 di Pages | Pastikan Source Pages = **GitHub Actions**, workflow di tab Actions hijau, dan URL memakai `/<repo>/` di belakangnya. |
+| Data hilang setelah hapus cache / ganti HP | Itu sifat penyimpanan lokal — data hanya ada di perangkat/browser itu. Pulihkan dari file cadangan JSON (lihat “Pindah HP”). Kalau tidak ada cadangan, data tidak bisa dikembalikan. |
+| Excel tidak terunduh / rusak | File Excel dibuat murni di JS tanpa CDN — tidak butuh internet. Kalau tetap gagal, akan muncul pesan merah di bagian Laporan. Coba muat ulang halaman. |
+| Laporan bulanan semua 0 / kosong | Itu normal kalau bulan yang dipilih belum ada transaksi — isi transaksi dulu lalu unduh lagi. |
+| Tampilan berantakan di HP | Pastikan membuka URL Pages (bukan membuka `index.html` langsung dari file explorer tanpa server). |
+| Input Tanggal di iPhone melebar/terpotong | `styles.css` memakai `appearance: textfield` untuk input tanggal — mengetuk field tetap membuka date picker iOS. Kalau masih terlihat lama, tutup tab dan buka dari link baru / tab Private — cache GitHub Pages bisa menahan CSS lama ~10 menit. |
+| Tema kembali ke Hijau Gelap setelah reload | Tema tersimpan per profil. Kalau membuka tanpa profil aktif (halaman pilih profil), tema kembali ke bawaan — begitu profil dibuka, temanya ikut profil itu. |
+| Profil kedua melihat data profil pertama | Seharusnya tidak terjadi — data tiap profil terpisah total di localStorage. Kalau terjadi, kirim screenshot daftar profil + dashboard-nya. |
