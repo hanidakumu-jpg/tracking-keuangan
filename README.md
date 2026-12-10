@@ -1,4 +1,4 @@
-# Tracking Keuangan — Paket Siap Hosting (GitHub Pages, TANPA LOGIN)
+# Tracking Keuangan (GitHub Pages, TANPA LOGIN)
 
 Web tracking keuangan berbahasa Indonesia, **tanpa login, tanpa akun, tanpa server**: buka web, buat profil dengan nama tampilan saja, dan datanya tersimpan di perangkat masing-masing — terpisah per profil.
 
@@ -6,7 +6,7 @@ Web tracking keuangan berbahasa Indonesia, **tanpa login, tanpa akun, tanpa serv
 >
 > **Versi paket ini: v2026.12.10-3** — tertulis juga di footer halaman web, jadi bisa dicek apakah HP sudah memuat file terbaru. Kalau footer masih menampilkan versi lama setelah upload, berarti browser masih memakai cache lama — lihat “Setelah upload, tampilan masih lama” di Troubleshooting.
 
-## Desain (harus sama persis dengan rancangan yang disetujui)
+## Desain
 
 - **Tema default Hijau Gelap:** latar gelap kehijauan, kartu saldo hijau teal dengan kilau terang di kanan atas, teks putih, Pemasukan bertitik hijau dan Pengeluaran bertitik merah muda.
 - **Layout dua kolom di desktop** (persis screenshot versi final): kiri kartu saldo + Pengeluaran per kategori + Riwayat transaksi; kanan Catat transaksi + Budget bulan ini. Di HP jadi satu kolom.
