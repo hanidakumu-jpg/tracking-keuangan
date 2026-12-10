@@ -56,7 +56,13 @@
    rantai, dan overflow-x hidden — jangan hapus, tanpanya kartu/input
    tanggal melebar melewati viewport HP. */
 html { overflow-x: hidden; max-width: 100%; }
-body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 16px; background: var(--bg); color: var(--text); line-height: 1.55; overflow-x: hidden; overflow-x: clip; max-width: 100%; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 16px; background: var(--bg); color: var(--text); line-height: 1.55; overflow-x: hidden; overflow-x: clip; max-width: 100%; touch-action: manipulation; }
+/* Matikan double-tap zoom (gangguan di HP): touch-action: manipulation
+   di body + semua elemen yang diketuk (tombol, input, chip, kartu).
+   Manipulation HANYA mematikan zoom dari double-tap — geser/scroll dan
+   pinch-zoom tetap jalan. Ukuran font TIDAK diubah (body tetap 16px)
+   supaya teks tetap mudah dibaca. */
+button, input, select, textarea, a, label, .chip, .template-card, .profile-pill, .theme-toggle, .seg-btn, .type-btn, .month-arrow, .pager-arrow, .page-dot, .tx-edit, .tx-del { touch-action: manipulation; }
 .container, .card, main { min-width: 0; max-width: 100%; }
 button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button:focus:not(:focus-visible) { outline: none; }
@@ -72,30 +78,48 @@ h3 { font-size: 17px; font-weight: 700; margin: 0 0 10px; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; z-index: 50; max-width: 92vw; text-align: center; }
 
 /* ---------- Topbar: persis screenshot versi final ---------- */
-.topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; max-width: 1120px; margin: 0 auto; padding: 24px 16px 8px; background: transparent; }
+.topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; max-width: 1120px; margin: 0 auto; padding: 24px 16px 8px; background: transparent; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand strong { display: block; font-size: 24px; line-height: 1.2; font-weight: 800; }
 .brand small { color: var(--dim); font-size: 13px; display: block; margin-top: 2px; }
-.top-actions { display: flex; gap: 8px; align-items: center; flex: none; }
+.top-actions { display: flex; gap: 10px; align-items: center; flex: none; flex-wrap: wrap; }
+/* Tombol toggle tema di header (seperti Bulking): sekali pencet ganti tema. */
+.theme-toggle { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 700; font-size: 14px; padding: 9px 14px; min-height: 40px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
 .profile-pill { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--accent-bright); font-weight: 700; font-size: 14px; padding: 9px 15px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
 
 /* ---------- Layout: dua kolom di desktop ---------- */
-.container { width: 100%; max-width: 1120px; margin: 0 auto; padding: 12px 16px 32px; }
+.container { width: 100%; max-width: 1120px; margin: 0 auto; padding: 12px 16px 32px; overflow-x: hidden; overflow-x: clip; }
 .dashboard { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; align-items: start; }
-.col-left, .col-right { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.col-left, .col-right { display: flex; flex-direction: column; gap: 16px; min-width: 0; overflow-x: hidden; overflow-x: clip; }
 .col-left > .card, .col-right > .card { margin-bottom: 0; }
-.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
-label { display: block; font-size: 13px; font-weight: 600; color: var(--dim); margin-bottom: 4px; }
-label input, label select, input[type="search"] { display: block; width: 100%; margin-top: 4px; }
-input, select { min-width: 0; width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font-size: 16px; height: 48px; }
-/* iOS Safari: input tanggal punya min-content besar; appearance textfield
-   menjaga lebarnya tetap di dalam grid tanpa merusak date picker. */
-input[type="date"], input[type="month"] { appearance: textfield; -webkit-appearance: textfield; }
-input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; }
-.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; overflow-x: hidden; overflow-x: clip; }
+label { display: block; font-size: 13px; font-weight: 600; color: var(--dim); margin-bottom: 4px; min-width: 0; }
+label input, label select, input[type="search"] { display: block; width: 100%; max-width: 100%; margin-top: 4px; }
+input, select { min-width: 0; width: 100%; max-width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font-size: 16px; height: 48px; box-sizing: border-box; }
+/* Input tanggal/bulan TIDAK BOLEH LEWAT BATAS kartu (bug seperti Bulking):
+   date/month input di iOS Safari punya lebar min-content besar (teks
+   tanggal + ikon kalender) sehingga mendorong kartu dan memunculkan
+   scroll horizontal. Ditahan dengan: width/max-width 100%, min-width 0
+   di SEMUA rantai (label, grid item, kartu), box-sizing border-box,
+   appearance textfield, dan overflow-x clip di kartu/container. */
+input[type="date"], input[type="month"] { appearance: textfield; -webkit-appearance: textfield; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
+input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; flex: none; }
+.cat-note-row > *, .report-actions > * { min-width: 0; }
+@supports (-webkit-touch-callout: none) {
+  /* Kompensasi khusus iOS Safari: paksa lebar date/month input mengikuti
+     grid, bukan lebar min-content bawaannya; teks tanggal boleh terpotong
+     dengan ellipsis daripada mendorong kartu keluar. */
+  input[type="date"], input[type="month"] { width: 100%; max-width: 100%; min-width: 0; font-size: 15px; }
+  .cat-note-row, .report-actions { min-width: 0; }
+}
+.row { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; }
 .row > * { min-width: 0; }
+.row.actions { margin-top: 16px; }
 .row.actions > * { flex: 1 1 160px; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none; }
+.row.actions + .row.actions { margin-top: 16px; }
+/* Tombol jangan mepet: semua grup tombol punya gap minimal 16px dan
+   tinggi minimal 48px (lihat juga .report-actions di bawah). */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.secondary { background: var(--surface2); }
 .btn.ghost { background: transparent; }
@@ -138,7 +162,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; }
 .amount-field input { border: none; background: transparent; padding: 0; height: 46px; margin-top: 0; }
 .amount-field input:focus { outline: none; }
 .amount-field:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: 14px; cursor: pointer; min-height: 40px; }
 .chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .cat-note-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 14px; }
@@ -165,25 +189,52 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; }
 .page-dots { display: flex; gap: 6px; }
 .page-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--border); border: none; padding: 0; cursor: pointer; }
 .page-dot.active { background: var(--accent); }
-.seg { display: flex; gap: 8px; flex-wrap: wrap; }
+.seg { display: flex; gap: 12px; flex-wrap: wrap; }
 .seg-btn { border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); padding: 8px 16px; font-weight: 700; cursor: pointer; min-height: 40px; }
 .seg-btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 /* ---------- Budget & template ---------- */
 .budget-row { padding: 12px 0; border-bottom: 1px solid var(--border); }
 .budget-row:last-child { border-bottom: none; }
-.budget-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.budget-head strong { font-size: 16px; }
-.budget-head .muted { font-size: 13px; }
+/* Baris budget: nama panjang (mis. "Dana darurat, tabungan & cicilan")
+   boleh membungkus ke 2 baris, tapi angka + tombol Ubah harus SELALU
+   jadi satu unit yang utuh — tidak pernah terpisah/terdorong ke bawah.
+   Caranya: .budget-amount adalah flex unit flex:none + white-space
+   nowrap; nama flex:1 min-width:0. Kalau benar-benar tidak muat
+   (HP sempit + angka besar), seluruh unit turun ke barisnya sendiri
+   rata kanan, bukan terbelah. */
+.budget-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 12px; flex-wrap: wrap; }
+.budget-head strong { font-size: 16px; flex: 1 1 140px; min-width: 0; }
+.budget-amount { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; margin-left: auto; white-space: nowrap; font-size: 13px; color: var(--dim); }
+.budget-amount .budget-figures { white-space: nowrap; }
+.budget-edit-btn { flex: none; min-width: 64px; }
 .budget-bar { height: 8px; border-radius: 99px; background: var(--surface2); margin: 8px 0 4px; overflow: hidden; }
 .budget-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
 .budget-bar.over > span { background: var(--danger); }
 .template-note { color: var(--accent-bright); font-weight: 700; }
-.template-list { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
-.template-card { border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: var(--surface); }
+/* Template budget: dua kolom (daftar ringkas | panel detail).
+   HP: SATU kolom, daftar di atas, detail di bawah (JANGAN diubah).
+   Desktop/PC: dua kolom dengan lebar dibatasi supaya tidak melebar
+   terlalu jauh — max-width 980px, kolom kiri lebih sempit (5fr) dan
+   kolom kanan detail lebih lebar (7fr), gap 16px, seperti screenshot
+   target saat dilihat di PC lebar (1366px / 1920px). */
+.template-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+.template-list { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.template-card { border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: var(--surface); cursor: pointer; }
 .template-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.template-card h3 { margin-bottom: 2px; }
-.template-card h3 .ratio { color: var(--accent-bright); font-size: 13px; margin-left: 6px; }
+.template-card h3 { margin-bottom: 2px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.template-card h3 .ratio { color: var(--accent-bright); font-size: 13px; margin-left: 6px; white-space: nowrap; }
+.template-detail { border: 1px solid var(--border); border-radius: 14px; padding: 16px; background: var(--surface); min-width: 0; overflow-x: hidden; overflow-x: clip; }
+.template-detail .amount-field input { font-size: 20px; font-weight: 800; }
+.tpl-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 800; font-size: 15px; padding: 14px 0 4px; border-top: 1px solid var(--border); }
+.tpl-group-head:first-of-type { border-top: none; padding-top: 12px; }
+.tpl-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14px; min-width: 0; }
+.tpl-row > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tpl-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.tpl-row .pct { margin-left: auto; color: var(--dim); flex: none; }
+.tpl-row strong { min-width: 104px; text-align: right; flex: none; }
+.tpl-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 14px 0 4px; font-size: 14px; }
+.template-apply { width: 100%; min-height: 52px; margin-top: 12px; }
 .split-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; margin: 10px 0 6px; }
 .split-bar > span:nth-child(1) { background: #2f9e6e; }
 .split-bar > span:nth-child(2) { background: #f59e0b; }
@@ -198,14 +249,25 @@ canvas { width: 100%; height: auto; display: block; }
 .cat-bar-track { height: 8px; border-radius: 99px; background: var(--surface2); overflow: hidden; }
 .cat-bar-track > span { display: block; height: 100%; background: var(--accent); }
 
-/* ---------- Laporan ---------- */
-.report-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+/* ---------- Laporan: tombol download tidak mepet ---------- */
+.report-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.report-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.report-actions > * { min-width: 0; }
+.report-actions label { margin-bottom: 0; }
+.report-actions .btn { min-height: 52px; }
 .stat-box { background: var(--surface2); border-radius: 12px; padding: 12px; }
 .stat-box small { color: var(--dim); display: block; font-size: 12px; }
 .stat-box strong { font-size: 17px; }
 
 .footer { text-align: center; padding: 8px 16px 24px; }
 
+@media (min-width: 901px) {
+  /* Desktop/PC saja: template dua kolom yang proporsional (5:7),
+     lebar total dibatasi 980px dan dipusatkan — di layar 1366px maupun
+     1920px daftar template tidak terlalu lebar dan panel detail tidak
+     terlalu melebar, seperti screenshot target. HP tidak kena aturan ini. */
+  .template-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); max-width: 980px; margin-left: auto; margin-right: auto; }
+}
 @media (max-width: 900px) {
   .dashboard { grid-template-columns: minmax(0, 1fr); }
   .brand strong { font-size: 20px; }
@@ -214,5 +276,6 @@ canvas { width: 100%; height: auto; display: block; }
   .balance-value { font-size: 32px; }
   .tx-list { min-height: 620px; }
   .report-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-actions { grid-template-columns: minmax(0, 1fr); }
   .cat-note-row { grid-template-columns: minmax(0, 1fr); }
 }

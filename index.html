@@ -2,7 +2,7 @@
 <html lang="id" data-theme="hijau">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
 <title>Laporan Keuangan — Tracking Keuangan</title>
 <meta name="description" content="Tracking keuangan tanpa login: catat pemasukan dan pengeluaran, atur budget 50/30/20, dan unduh laporan bulanan.">
 <link rel="stylesheet" href="./styles.css">
@@ -23,6 +23,7 @@
     </div>
   </div>
   <div class="top-actions">
+    <button id="themeToggleBtn" class="theme-toggle" type="button" data-theme-toggle aria-label="Ganti tema">☀ Mode Terang</button>
     <button id="profilePill" class="profile-pill hidden" type="button" title="Lihat profil"><span class="dot dot-in"></span> Profil: <span id="profilePillName">Pochiie</span></button>
   </div>
 </header>
@@ -31,12 +32,12 @@
   <!-- ============ PILIH PROFIL (tanpa login) ============ -->
   <section id="profileView" class="auth-view">
     <div class="auth-logo" aria-hidden="true">Rp</div>
-    <h1 class="auth-title">LAPORAN<br>KEUANGAN<br><span class="accent-text">(USERNAME).</span></h1>
+    <h1 class="auth-title">LAPORAN<br>KEUANGAN<br><span class="accent-text">USERNAME.</span></h1>
     <p class="auth-sub">Catat pemasukan dan pengeluaran, atur budget, dan unduh laporan bulanan — tanpa login.</p>
     <p class="muted small" style="margin-bottom:16px">Tanpa login dan tanpa akun. Data tersimpan di perangkat ini saja, terpisah per profil. Cadangkan berkala supaya tidak hilang bila ganti HP atau hapus cache.</p>
     <div class="card">
-      <button class="btn secondary" type="button" data-theme-toggle style="width:100%">🌙 Mode Terang</button>
-      <p class="muted small" style="margin:8px 0 0;text-align:center">Sekali pencet untuk ganti tema gelap &lt;-&gt; terang.</p>
+      <button class="btn secondary" type="button" data-theme-toggle style="width:100%">☀ Mode Terang</button>
+      <p class="muted small" style="margin:8px 0 0;text-align:center">Sekali pencet untuk ganti tema gelap &lt;-&gt; terang. Bisa juga lewat tombol di kanan atas.</p>
     </div>
     <h2>Profil di perangkat ini</h2>
     <div id="profileList" class="list" style="margin-bottom:20px"></div>
@@ -108,7 +109,7 @@
               <button id="typeIncomeBtn" class="type-btn" type="button">Pemasukan</button>
             </div>
             <label style="margin-top:14px">Nominal
-              <span class="amount-field"><span>Rp</span><input id="txAmount" type="number" required min="1" step="1" placeholder="50.000"></span>
+              <span class="amount-field"><span>Rp</span><input id="txAmount" type="text" inputmode="numeric" autocomplete="off" required placeholder="50.000"></span>
             </label>
             <label style="margin-top:14px">Kategori</label>
             <div id="txChips" class="chip-row"></div>
@@ -134,7 +135,7 @@
             <h3>Ubah budget: <span id="budgetEditCat">—</span></h3>
             <p class="muted small">Total grup tetap — kategori lain di grup yang sama disesuaikan otomatis secara proporsional.</p>
             <label>Budget baru (Rp)
-              <input id="budgetEditAmount" type="number" min="0" step="1000">
+              <input id="budgetEditAmount" type="text" inputmode="numeric" autocomplete="off">
             </label>
             <p id="budgetEditPreview" class="preview"></p>
             <p id="budgetEditError" class="error hidden"></p>
@@ -149,22 +150,27 @@
 
     <div class="card">
       <h2>Template budget</h2>
-      <p class="muted">Mengikuti contoh Februari: 50% kebutuhan, 30% keinginan, 20% masa depan. Sesuaikan nominal pemasukanmu, lalu pakai — batas budget per kategori di atas langsung mengikuti pembagiannya.</p>
-      <label>Pemasukan sebulan
-        <input id="templateIncome" type="number" min="0" step="1000" value="6500000">
-      </label>
-      <div id="templateList" class="template-list"></div>
+      <p class="muted">Pilih pola pembagian pemasukan — bawaannya Seimbang Klasik 50/30/20. Sesuaikan nominal pemasukanmu, lalu pakai — batas budget per kategori untuk bulan ini langsung mengikuti pembagiannya.</p>
+      <div class="template-layout">
+        <div id="templateList" class="template-list" role="listbox" aria-label="Pilih template"></div>
+        <div class="template-detail" id="templateDetail">
+          <label>Pemasukan sebulan
+            <span class="amount-field"><span>Rp</span><input id="templateIncome" type="text" inputmode="numeric" autocomplete="off" value="6.500.000"></span>
+          </label>
+          <div id="templateDetailBody"></div>
+          <button id="templateApplyBtn" class="btn primary template-apply" type="button">Pakai template Seimbang Klasik</button>
+          <p class="muted small" id="templateDetailNote" style="margin-top:14px">Masa depan tidak masuk batas pengeluaran — disisihkan di awal bulan untuk dana darurat, tabungan, dan cicilan.</p>
+        </div>
+      </div>
     </div>
 
     <div class="card">
       <h2>Laporan bulanan</h2>
       <p class="muted">Ringkasan bulan yang dipilih: saldo, pemasukan, pengeluaran, jumlah transaksi, dan kategori pengeluaran terbesar.</p>
       <div id="reportSummary" class="report-summary"></div>
-      <div class="row actions">
+      <div class="report-actions">
         <label>Bulan <input id="monthPicker" type="month"></label>
         <button id="excelBtn" class="btn primary" type="button">⬇ Download Excel (.xlsx)</button>
-      </div>
-      <div class="row actions">
         <button id="pdfBtn" class="btn secondary" type="button">⬇ Download PDF</button>
         <button id="csvBtn" class="btn secondary" type="button">⬇ Download CSV</button>
       </div>
@@ -175,8 +181,7 @@
     <div class="card" id="profilSection">
       <h2>Profil &amp; tema</h2>
       <div id="profileSummary"></div>
-      <button class="btn secondary" type="button" data-theme-toggle style="width:100%">🌙 Mode Terang</button>
-      <p class="muted small" style="margin-top:8px">Sekali pencet untuk ganti tema gelap &lt;-&gt; terang. Tema tersimpan per profil di perangkat ini dan tetap dipakai setelah halaman dimuat ulang.</p>
+      <p class="muted small" style="margin-top:4px">Tema diganti lewat tombol ☀ / ☾ di kanan atas header — sekali pencet ganti gelap &lt;-&gt; terang, tersimpan per profil.</p>
       <h3 style="margin-top:18px">Ganti profil</h3>
       <p class="muted small">Setiap profil punya data sendiri. Beralih profil akan mengganti seluruh dashboard dan riwayat.</p>
       <div id="profileSwitchList" class="list" style="margin-bottom:12px"></div>

@@ -1,18 +1,18 @@
-# Tracking Keuangan (GitHub Pages, TANPA LOGIN)
+# Tracking Keuangan — Paket Siap Hosting (GitHub Pages, TANPA LOGIN)
 
 Web tracking keuangan berbahasa Indonesia, **tanpa login, tanpa akun, tanpa server**: buka web, buat profil dengan nama tampilan saja, dan datanya tersimpan di perangkat masing-masing — terpisah per profil.
 
-> **Judul aplikasi:** “Laporan Keuangan (username)” — username di dalam kurung diganti nama profil yang sedang aktif, misalnya “Laporan Keuangan (Pochiie)”.
+> **Judul aplikasi:** “Laporan Keuangan username” — username ditulis langsung tanpa kurung di belakang judul, misalnya “Laporan Keuangan Pochiie”.
 
 ## Desain (harus sama persis dengan rancangan yang disetujui)
 
 - **Tema default Hijau Gelap:** latar gelap kehijauan, kartu saldo hijau teal dengan kilau terang di kanan atas, teks putih, Pemasukan bertitik hijau dan Pengeluaran bertitik merah muda.
 - **Layout dua kolom di desktop** (persis screenshot versi final): kiri kartu saldo + Pengeluaran per kategori + Riwayat transaksi; kanan Catat transaksi + Budget bulan ini. Di HP jadi satu kolom.
-- **Header:** judul “Laporan Keuangan (nama profil)” di kiri, dan pill **“● Profil: Pochiie”** di kanan — tanpa dropdown Tema dan tanpa tombol Ganti Profil di header.
+- **Header:** judul “Laporan Keuangan nama profil” di kiri, dan di kanan ada tombol toggle tema **☀/☾** (sekali pencet ganti tema) di samping pill **“● Profil: Pochiie”** — tanpa dropdown Tema.
 - **Catat transaksi:** toggle **Pengeluaran / Pemasukan** (bukan dropdown), field Nominal berawalan Rp, **chip kategori** (Makan / Transport / Jajan / Langganan / Hiburan / Belanja / Lainnya), Catatan + Tanggal, tombol hijau **“+ Tambah pengeluaran”**.
 - **Pemilih bulan** `< Desember 2026 >` dengan label bulan lebar tetap 132px rata tengah, jadi tombol ‹ › tidak bergeser saat pindah bulan.
 - **Tanpa bottom nav** — semua bagian (Template, Laporan, Profil, Cadangan) ada dalam satu halaman yang bisa di-scroll.
-- **Tema bisa diganti pakai SATU tombol toggle** (di halaman pilih profil dan di bagian Profil): sekali pencet ganti **Gelap (Hijau Gelap, bawaan)** <-> **Terang (Sage/Lime: latar `#eef0e6`, hijau zaitun `#5c8a00`, lime `#86c400`)**. Tema mengganti seluruh aplikasi dan tersimpan per profil di perangkat ini — tetap dipakai setelah halaman dimuat ulang.
+- **Tema bisa diganti pakai SATU tombol toggle** di kanan atas header (dan tombol yang sama di halaman pilih profil): sekali pencet ganti **Gelap (Hijau Gelap, bawaan)** <-> **Terang (Sage/Lime: latar `#eef0e6`, hijau zaitun `#5c8a00`, lime `#86c400`)**. Tema mengganti seluruh aplikasi dan tersimpan per profil di perangkat ini — tetap dipakai setelah halaman dimuat ulang. Tema juga disimpan di kunci global `tk-theme-v1`, jadi toggle tetap bisa bolak-balik di layar pilih/buat profil sebelum ada profil aktif; begitu profil dibuat/dibuka, tema itu ikut tersimpan di profil tersebut.
 
 ## Cara data tersimpan
 
@@ -24,7 +24,7 @@ Web tracking keuangan berbahasa Indonesia, **tanpa login, tanpa akun, tanpa serv
 
 ## Fitur
 
-- **Profil tanpa login:** pilih/buat profil di halaman awal. Judul berubah jadi “Laporan Keuangan (nama profil)”.
+- **Profil tanpa login:** pilih/buat profil di halaman awal. Judul berubah jadi “Laporan Keuangan nama profil”.
 - **Catat transaksi:** toggle Pengeluaran/Pemasukan, chip kategori, tanggal (WIB), jumlah Rupiah, catatan. Bisa **ubah (✎)** dan hapus transaksi. Cari dan saring Semua / Pemasukan / Pengeluaran.
 - **Tanggal realtime WIB, tanpa tanggal masa depan:** semua tanggal default memakai tanggal WIB (`Asia/Jakarta`, bukan UTC). Input tanggal punya batas `max` = hari ini dan pemilih bulan punya `max` = bulan berjalan; batas dicek ulang tiap 30 detik, saat kembali ke tab, dan saat fokus kembali ke jendela. Tanggal/bulan masa depan yang diketik manual ditolak dengan **pesan merah** dan tidak tersimpan.
 - **Pemilih bulan:** bisa ke bulan-bulan sebelumnya; tombol › **mati** di bulan berjalan (Desember 2026).
@@ -118,12 +118,12 @@ jobs:
 
 ## Langkah 5 — Cara pakai (tanpa login)
 
-1. Buka URL GitHub Pages-mu. Halaman awal menampilkan “LAPORAN KEUANGAN (USERNAME).”
-2. Buat profil pertama: isi **Nama tampilan** (misalnya `Pochiie`), klik **Buat profil** → judul berubah jadi “Laporan Keuangan (Pochiie)”.
+1. Buka URL GitHub Pages-mu. Halaman awal menampilkan “LAPORAN KEUANGAN USERNAME.”
+2. Buat profil pertama: isi **Nama tampilan** (misalnya `Pochiie`), klik **Buat profil** → judul berubah jadi “Laporan Keuangan Pochiie”.
 3. Di Beranda, catat pemasukan (mis. Gaji Rp6.500.000 tanggal hari ini) dan pengeluaran (mis. Makan Rp68.000) → saldo dan grafik langsung berubah, riwayat menampilkan transaksinya.
 4. Di tab **Budget**, coba template: isi pemasukan sebulan, klik **Pakai template Seimbang Klasik** → batas tiap kategori terisi. Coba **Ubah** Langganan jadi Rp340.000 → pratinjau menampilkan Makan Rp200.000, Belanja Rp137.000, Transport Rp73.000, total Kebutuhan tetap Rp750.000.
 5. Di tab **Laporan**, pilih bulan berjalan, klik **Download Excel (.xlsx)** — file harus terbuka di Excel **tanpa peringatan format**, satu sheet rapi berisi ringkasan, tabel kategori, grafik, dan daftar transaksi.
-6. Uji tema: di header, ganti tema ke **Terang** lalu ke **Sage / Lime** → seluruh aplikasi berubah warna; muat ulang halaman → tema yang dipilih tetap dipakai.
+6. Uji tema: di header, klik tombol toggle tema sekali → Terang (Sage/Lime), klik lagi → kembali Gelap. Coba juga di layar pilih/buat profil (sebelum ada profil): toggle harus bisa bolak-balik dua arah. Muat ulang halaman → tema yang dipilih tetap dipakai.
 7. Uji pemisahan profil: di tab **Profil**, buat profil kedua → dashboard dan riwayatnya harus kosong, tidak melihat data profil pertama. Beralih kembali ke profil pertama → datanya kembali seperti semula.
 8. Uji cadangan: di tab **Profil**, klik **Cadangkan data (.json)** dan simpan file-nya. Lalu (untuk tes) hapus profil atau bersihkan data browser, lalu **Pulihkan cadangan (.json)** dengan file tadi → profil dan datanya harus kembali.
 
@@ -142,6 +142,6 @@ jobs:
 | Excel tidak terunduh / rusak | File Excel dibuat murni di JS tanpa CDN — tidak butuh internet. Kalau tetap gagal, akan muncul pesan merah di bagian Laporan. Coba muat ulang halaman. |
 | Laporan bulanan semua 0 / kosong | Itu normal kalau bulan yang dipilih belum ada transaksi — isi transaksi dulu lalu unduh lagi. |
 | Tampilan berantakan di HP | Pastikan membuka URL Pages (bukan membuka `index.html` langsung dari file explorer tanpa server). |
-| Input Tanggal di iPhone melebar/terpotong | `styles.css` memakai `appearance: textfield` untuk input tanggal — mengetuk field tetap membuka date picker iOS. Kalau masih terlihat lama, tutup tab dan buka dari link baru / tab Private — cache GitHub Pages bisa menahan CSS lama ~10 menit. |
-| Tema kembali ke Hijau Gelap setelah reload | Tema tersimpan per profil. Kalau membuka tanpa profil aktif (halaman pilih profil), tema kembali ke bawaan — begitu profil dibuka, temanya ikut profil itu. |
+| Input Tanggal di iPhone melebar/terpotong | `styles.css` memakai `appearance: textfield` + `width/max-width 100%`, `min-width: 0` di semua rantai (label, grid, kartu), `box-sizing: border-box`, dan `overflow-x: clip` di kartu/container, plus kompensasi khusus iOS — mengetuk field tetap membuka date picker iOS. Kalau masih terlihat lama, tutup tab dan buka dari link baru / tab Private — cache GitHub Pages bisa menahan CSS lama ~10 menit. |
+| Tema kembali ke Hijau Gelap setelah reload | Tema tersimpan di kunci global `tk-theme-v1` dan per profil. Kalau membuka tanpa profil aktif, tema terakhir yang dipilih tetap dipakai (tidak lagi kembali ke bawaan). |
 | Profil kedua melihat data profil pertama | Seharusnya tidak terjadi — data tiap profil terpisah total di localStorage. Kalau terjadi, kirim screenshot daftar profil + dashboard-nya. |
