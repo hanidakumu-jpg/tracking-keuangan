@@ -52,10 +52,17 @@
 }
 
 * { box-sizing: border-box; }
+/* Matikan double-tap zoom DI MANA-MANA: touch-action: manipulation di
+   html, body, DAN semua elemen (selector universal) — double tap cepat
+   di area mana pun (tombol, teks, kartu, latar) tidak lagi nge-zoom.
+   Aturan khusus .tx-swipe (pan-y, untuk geser riwayat) tetap menang
+   karena selektor class lebih spesifik dan dideklarasikan belakangan,
+   jadi swipe riwayat tidak rusak. */
+*, *::before, *::after { touch-action: manipulation; }
 /* Anti-overflow HP (iOS Safari): minmax(0,1fr) + min-width:0 di semua
    rantai, dan overflow-x hidden — jangan hapus, tanpanya kartu/input
    tanggal melebar melewati viewport HP. */
-html { overflow-x: hidden; max-width: 100%; }
+html { overflow-x: hidden; max-width: 100%; touch-action: manipulation; }
 body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 16px; background: var(--bg); color: var(--text); line-height: 1.55; overflow-x: hidden; overflow-x: clip; max-width: 100%; touch-action: manipulation; }
 /* Matikan double-tap zoom (gangguan di HP): touch-action: manipulation
    di body + semua elemen yang diketuk (tombol, input, chip, kartu).
@@ -131,6 +138,26 @@ input[type="date"]::-webkit-datetime-edit-fields-wrapper, input[type="month"]::-
 body.is-ios input[type="date"],
 body.is-ios input[type="month"] { width: calc(100% - 26px); height: 22px; min-height: 0; }
 body.is-ios .card { overflow: hidden; }
+/* Kompensasi lebar berbasis UA SAJA (body.ios-ua, ditandai markIOS()
+// dari userAgent iPhone/iPad, tanpa menunggu probe): HANYA lebar yang
+// dikompensasi di sini — kalau ternyata engine-nya border-box, efek
+// salahnya cuma input jadi 26px lebih sempit, tidak pernah meluber.
+// Ini pengaman kalau probe content-box gagal di perangkat tertentu:
+// tanggal di iPhone TIDAK PERNAH bisa lewat batas kartu, apa pun
+// yang terjadi dengan probe. Tinggi TIDAK dikompensasi di sini (hanya
+// di .is-ios yang terverifikasi probe), supaya input tidak jadi
+// terlalu pendek di engine border-box. */
+body.ios-ua input[type="date"],
+body.ios-ua input[type="month"] { width: calc(100% - 26px); }
+/* PENGAMAN LAPIS KEDUA (belt-and-braces): walau semua kompensasi di
+// atas gagal, field tanggal TIDAK BOLEH keluar dari kartu — label
+// pembungkus dan baris Catatan/Tanggal memotong luapan apa pun, dan
+// kartu Catat transaksi memotong luapan secara penuh. Jadi kalaupun
+// input date dihitung content-box, kelebihannya terpotong di dalam
+// kartu, bukan menembus ke kanan seperti di screenshot Pochiie. */
+.cat-note-row > label { overflow: hidden; }
+.cat-note-row { overflow: hidden; }
+#catatCard { overflow: hidden; }
 input[type="date"]::-webkit-calendar-picker-indicator, input[type="month"]::-webkit-calendar-picker-indicator { cursor: pointer; flex: none; }
 .cat-note-row > *, .report-actions > * { min-width: 0; }
 @supports (-webkit-touch-callout: none) {
@@ -323,10 +350,14 @@ canvas { width: 100%; height: auto; display: block; }
 .custom-group-grid input { text-align: center; font-weight: 800; font-size: 18px; }
 .custom-cat-group { font-weight: 800; font-size: 15px; padding: 14px 0 2px; border-top: 1px solid var(--border); }
 .custom-cat-group:first-of-type { border-top: none; padding-top: 8px; }
-.custom-cat-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); min-width: 0; }
+.custom-cat-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); min-width: 0; }
 .custom-cat-row > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
-.custom-cat-row input { width: 76px; flex: none; height: 40px; text-align: center; font-weight: 700; }
-.custom-cat-row .custom-cat-amt { min-width: 96px; text-align: right; flex: none; font-size: 13px; color: var(--dim); white-space: nowrap; }
+/* Baris kategori custom: % DAN Rp tampil bersamaan, keduanya bisa
+   diedit langsung dan sinkron dua arah. % sempit (64px), Rp lebih
+   lebar (108px) dengan format titik ribuan saat mengetik. */
+.custom-cat-row input[data-cat-pct] { width: 64px; flex: none; height: 40px; text-align: center; font-weight: 700; padding: 8px 4px; }
+.custom-cat-row input[data-cat-amt] { width: 108px; flex: none; height: 40px; text-align: right; font-weight: 700; }
+.custom-cat-row > span:nth-child(3), .custom-cat-row > span:nth-child(5) { font-size: 13px; color: var(--dim); flex: none; }
 .tpl-total-ok { color: var(--accent-bright); font-weight: 700; }
 .tpl-total-bad { color: var(--danger); font-weight: 700; }
 

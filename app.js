@@ -17,36 +17,57 @@
 
 'use strict';
 
+// Versi rilis paket hosting — NAIKKAN setiap kali ZIP baru dibuat, dan
+// samakan dengan ?v= di index.html (styles.css + app.js). Footer halaman
+// menampilkan versi ini, jadi Pochiie bisa memastikan HP-nya memuat
+// file terbaru, bukan cache lama.
+const APP_VERSION = '2026.12.10-3';
+
 // ---------- Deteksi iOS (bug WebKit, perbaikan r3 ala Bulking Tracker) ----------
 // iPhone Safari merender <input type="date|month"> sebagai inline-flex
 // dengan box-sizing content-box: padding+border ditambahkan DI ATAS
 // width:100%/height:48px, jadi input meluber ke kanan dan lebih tinggi
 // dari input lain, dan teks tanggalnya ketengah. appearance:textfield
 // saja TIDAK memperbaiki ini (sudah dibuktikan di Bulking r2).
-// Tandai <body> dengan class is-ios supaya CSS bisa mengompensasi
-// hanya di iOS — engine lain sudah border-box dan tidak boleh tersentuh.
-// Dijalankan langsung saat script dimuat (script ada di akhir <body>,
-// jadi document.body sudah ada) supaya tidak ada kedipan layout, dan
-// dipanggil lagi di init() sebagai pengaman bila script dipindah.
+// Dua class dipakai supaya perbaikan tidak bergantung pada satu deteksi:
+//  - body.ios-ua : dari UA iOS saja. Dipakai HANYA untuk kompensasi
+//    LEBAR (width calc(100%-26px)) — kalau ternyata engine-nya
+//    border-box, efek salahnya cuma input jadi 26px lebih sempit,
+//    tidak pernah meluber. Jadi tanggal TIDAK PERNAH bisa lewat batas
+//    di iPhone apa pun, walau probe di bawah gagal.
+//  - body.is-ios : dari UA iOS DAN probe runtime yang membuktikan
+//    browser ini benar-benar merender input date sebagai content-box.
+//    Dipakai untuk kompensasi TINGGI (height 22px) — yang ini tidak
+//    boleh salah, karena di engine border-box tinggi 22px akan membuat
+//    input jadi terlalu pendek.
+// Probe membandingkan input date vs teks dengan gaya yang sama (lihat
+// dateInputIsContentBox): jangan paksa box-sizing inline di probe,
+// karena !important inline mengalahkan perilaku content-box bawaan UA
+// dan probe jadi selalu negatif (sudah terbukti di WebKit).
+// markIOS() dipanggil langsung saat script dimuat, di init(), dan
+// diulang saat window load + pageshow + 600ms kemudian, supaya
+// perbaikan tetap aktif walau CSS/UA terlambat tersedia.
 function markIOS() {
   try {
     if (typeof document === 'undefined' || !document.body) return;
     const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
     const isIOS = /iPad|iPhone|iPod/.test(ua) ||
       (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    // Jangan hanya percaya UA: kompensasi hanya benar bila browser ini
-    // BENAR-BENAR merender input date sebagai content-box. Diukur langsung
-    // dengan probe: input date vs input teks dengan gaya yang sama
-    // (width 200px, padding 12px, border 1px). Kalau date lebih lebar
-    // ~26px dari teks, berarti content-box. Tanpa pengecekan ini, UA
-    // iPhone di engine border-box (mis. WebKit Linux) akan salah
-    // dikompensasi dan input malah jadi terlalu kecil (294x26).
-    if (isIOS && dateInputIsContentBox()) document.body.classList.add('is-ios');
-  } catch (e) { /* abaikan — tanpa class, tampilan tetap seperti sebelumnya */ }
+    if (isIOS) document.body.classList.add('ios-ua');
+    if (isIOS && dateInputIsContentBox()) document.body.classList.add('is-ios');  } catch (e) { /* abaikan — tanpa class, tampilan tetap seperti sebelumnya */ }
 }
 function dateInputIsContentBox() {
   try {
     if (typeof document === 'undefined' || !document.body) return false;
+    // Bandingkan input date vs input teks dengan gaya yang SAMA (tanpa
+    // box-sizing inline — PENTING: jangan paksa box-sizing:border-box
+    // inline di probe, karena !important inline akan mengalahkan
+    // perilaku content-box bawaan UA dan probe jadi selalu negatif).
+    // Di iOS Safari, date dirender content-box (lebar total 226) dan
+    // teks border-box (200) -> selisih ~26px. Di engine border-box,
+    // keduanya 200 -> selisih 0. markIOS() diulang saat load/pageshow/
+    // 600ms supaya styles.css (* {box-sizing:border-box}) pasti sudah
+    // termuat saat probe berjalan.
     const mk = (type) => {
       const el = document.createElement('input');
       el.type = type;
@@ -66,6 +87,11 @@ function dateInputIsContentBox() {
   } catch (e) { return false; }
 }
 markIOS();
+if (typeof window !== 'undefined') {
+  window.addEventListener('load', () => { markIOS(); applyDateLimits(); });
+  window.addEventListener('pageshow', () => { markIOS(); applyDateLimits(); });
+  setTimeout(() => { markIOS(); applyDateLimits(); }, 600);
+}
 
 // ---------- Penyimpanan lokal ----------
 const STORE_KEY = 'tk-profiles-v1';
@@ -178,6 +204,15 @@ function fmtRp(n) {
   return 'Rp' + v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 function fmtNum(n) { return (Math.round(Number(n) || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+// Format % dengan maksimal 2 desimal, tanpa nol berlebih: 22 -> "22",
+// 0.61538 -> "0,62". forInput=true memakai titik (untuk value input
+// type="number" yang hanya menerima titik sebagai desimal).
+function fmtPct(n, forInput) {
+  const r = Math.round((Number(n) || 0) * 100) / 100;
+  const s = String(r);
+  return forInput ? s : s.replace('.', ',');
+}
+function pctOf(amount, income) { return income > 0 ? (Number(amount) || 0) / income * 100 : 0; }
 // Rupiah ringkas untuk label sumbu grafik: Rp2,5 jt / Rp500 rb / Rp0.
 function fmtRpShort(n) {
   const v = Math.round(Number(n) || 0);
@@ -232,6 +267,17 @@ function monthBudget(p, ym) {
   return b[ym];
 }
 function templateLimits(tpl, income) {
+  // Template CUSTOM dengan nominal absolut (amounts): nominal Rupiah
+  // itulah yang dipakai apa adanya sebagai budget — TIDAK diskalakan
+  // dengan pemasukan dan TIDAK dikoreksi pembulatan. Jadi Makan
+  // Rp40.000 di template custom tetap Rp40.000 saat Pakai, berapa pun
+  // pemasukan bulan itu. (Template bawaan + custom lama tanpa amounts
+  // tetap memakai jalur % di bawah.)
+  if (tpl && tpl.amounts) {
+    const limits = {};
+    CATS.forEach((c) => { limits[c.id] = Math.max(0, Math.round(Number(tpl.amounts[c.id]) || 0)); });
+    return { templateId: tpl.id, income: Math.round(income), limits };
+  }
   const limits = {};
   let assigned = 0;
   CATS.forEach((c) => { limits[c.id] = round1000(income * (tpl.shares[c.id] || 0) / 100); assigned += limits[c.id]; });
@@ -384,11 +430,62 @@ function applyTheme(name) {
 function toggleTheme() { applyTheme(currentTheme() === 'hijau' ? 'terang' : 'hijau'); }
 function currentTheme() { return themeName; }
 
+// ---------- Matikan double-tap zoom DI MANA-MANA ----------
+// touch-action: manipulation (CSS, html/body/semua elemen) sudah
+// mematikan zoom dari double-tap di browser modern. Sebagai pengaman,
+// cegah juga lewat event: dblclick dibatalkan, dan tap kedua yang
+// cepat (<300ms) di area NON-interaktif dibatalkan supaya tidak memicu
+// zoom. Tap biasa, tombol/input/chip/kartu template, swipe riwayat,
+// dan keyboard TIDAK disentuh: elemen interaktif dikecualikan dari
+// guard touchend, dan guard tidak pernah membatalkan tap pertama.
+function preventDoubleTapZoom() {
+  if (typeof document === 'undefined') return;
+  document.addEventListener('dblclick', (e) => { e.preventDefault(); }, { passive: false });
+  let lastTap = 0;
+  document.addEventListener('touchend', (e) => {
+    const now = Date.now();
+    const t = e.target;
+    const interactive = t && t.closest && t.closest('button, input, select, textarea, a, label, .chip, .template-card, [role="button"]');
+    if (!interactive && now - lastTap < 300) { e.preventDefault(); }
+    lastTap = now;
+  }, { passive: false });
+}
+
 // ---------- Batas tanggal realtime ----------
+// max=HARI INI (WIB) dipasang sebagai ATRIBUT dan properti di SEMUA
+// input tanggal/bulan, supaya date picker native (iOS Safari) langsung
+// mengabu-abu-kan / tidak bisa memilih tanggal/bulan masa depan —
+// bukan cuma ditolak saat Simpan. Dipanggil saat script dimuat, di
+// init(), tiap 30 detik, saat kembali ke tab/fokus, dan SETIAP KALI
+// field tanggal/bulan disentuh (focus/click), jadi max selalu segar
+// walau halaman dibiarkan terbuka melewati tengah malam.
+// AKAR MASALAH BUG 1: sebelumnya max hanya dipasang sekali di init()
+// sebagai properti, tanpa penolakan langsung saat diubah, dan tanpa
+// cache-busting — jadi kalau file app.js yang ter-deploy di HP masih
+// versi lama (cache GitHub Pages / belum re-upload), picker tetap
+// membiarkan tanggal masa depan dipilih. Sekarang max dipasang
+// berulang-ulang + ditolak langsung saat change + ada ?v= di URL file
+// (lihat index.html) supaya HP pasti memuat kode terbaru.
 function applyDateLimits() {
   const today = todayStr();
-  const d = $('txDate'); if (d) d.max = today;
-  const mp = $('monthPicker'); if (mp) mp.max = currentMonthStr();
+  const d = $('txDate');
+  if (d) { d.max = today; try { d.setAttribute('max', today); } catch (e) {} }
+  const mp = $('monthPicker');
+  if (mp) { mp.max = currentMonthStr(); try { mp.setAttribute('max', currentMonthStr()); } catch (e) {} }
+}
+// Tolak langsung saat tanggal diubah (bukan cuma saat Simpan): kalau
+// tanggal masa depan somehow terisi/diketik, tampilkan pesan merah dan
+// kembalikan ke hari ini — transaksi tidak pernah tersimpan dengan
+// tanggal masa depan.
+function rejectFutureTxDate() {
+  const d = $('txDate'); if (!d) return;
+  applyDateLimits();
+  const v = d.value;
+  if (v && isFutureDate(v)) {
+    const err = $('txError');
+    if (err) { err.textContent = FUTURE_DATE_MSG; err.classList.remove('hidden'); }
+    d.value = todayStr();
+  }
 }
 
 // ---------- Render: profil ----------
@@ -688,7 +785,7 @@ function renderTemplates() {
   const activeId = profileBudgets(profile)[viewMonth] ? profileBudgets(profile)[viewMonth].templateId : 'seimbang-klasik';
   if (!selectedTemplateId || !findTemplate(selectedTemplateId, profile)) selectedTemplateId = activeId;
   const sel = templateById(selectedTemplateId);
-  const ratioOf = (t) => t.ratio || (t.needs + ' / ' + t.wants + ' / ' + t.future);
+  const ratioOf = (t) => t.ratio || (fmtPct(t.needs) + ' / ' + fmtPct(t.wants) + ' / ' + fmtPct(t.future));
   // --- Daftar kiri (ringkas, tanpa rincian kategori) ---
   // Template custom tampil di daftar yang sama, dengan badge "Custom"
   // dan tombol Ubah/Hapus. Template bawaan tidak bisa diubah/dihapus.
@@ -702,7 +799,7 @@ function renderTemplates() {
     return '<div class="template-card' + (t.id === selectedTemplateId ? ' active' : '') + '" role="button" tabindex="0" data-select-template="' + esc(t.id) + '" aria-pressed="' + (t.id === selectedTemplateId) + '">' +
       '<h3><span>' + esc(t.name) + (custom ? '<span class="badge-custom">Custom</span>' : '') + '</span><span class="ratio">' + esc(ratioOf(t)) + '</span></h3>' +
       '<p class="muted small">' + esc(t.desc) + '</p>' + bar +
-      '<div class="split-legend"><span>● Kebutuhan ' + t.needs + '%</span><span>● Keinginan ' + t.wants + '%</span><span>● Masa Depan ' + t.future + '%</span></div>' + actions + '</div>';
+      '<div class="split-legend"><span>● Kebutuhan ' + fmtPct(t.needs) + '%</span><span>● Keinginan ' + fmtPct(t.wants) + '%</span><span>● Masa Depan ' + fmtPct(t.future) + '%</span></div>' + actions + '</div>';
   }).join('');
   $('templateList').querySelectorAll('[data-select-template]').forEach((el) => {
     const pick = () => { selectedTemplateId = el.getAttribute('data-select-template'); renderTemplates(); };
@@ -721,24 +818,27 @@ function renderTemplates() {
     setTimeout(() => { if (b.isConnected) { b.removeAttribute('data-armed'); b.textContent = 'Hapus'; } }, 4000);
   }));
   // --- Panel detail kanan (template yang dipilih) ---
+  // % di sini SELALU dihitung dari nominal/pemasukan (limits[id]/income),
+  // supaya template custom bernominal absolut pun tampil konsisten:
+  // Makan Rp40.000 dari pemasukan Rp6.500.000 tampil "0,62%".
   const limits = templateLimits(sel, income).limits;
   const groupBlock = (g) => {
     const total = groupTotal(limits, g);
     const rows = GROUP_CATS[g].map((id) => {
       const c = CATS.find((x) => x.id === id);
       return '<div class="tpl-row"><span class="tpl-dot" style="background:' + (c.color || 'var(--accent)') + '"></span>' +
-        '<span>' + esc(c.label) + '</span><span class="pct">' + (sel.shares[id] || 0) + '%</span><strong>' + fmtRp(limits[id]) + '</strong></div>';
+        '<span>' + esc(c.label) + '</span><span class="pct">' + fmtPct(pctOf(limits[id], income)) + '%</span><strong>' + fmtRp(limits[id]) + '</strong></div>';
     }).join('');
-    return '<div class="tpl-group-head"><span>' + GROUPS[g] + ' ' + sel[g] + '%</span><span>' + fmtRp(total) + '</span></div>' + rows;
+    return '<div class="tpl-group-head"><span>' + GROUPS[g] + ' ' + fmtPct(pctOf(total, income)) + '%</span><span>' + fmtRp(total) + '</span></div>' + rows;
   };
   const futureAmt = groupTotal(limits, 'future');
   const spendLimit = Math.max(0, Math.round(income) - futureAmt);
   $('templateDetailBody').innerHTML =
     groupBlock('needs') + groupBlock('wants') + groupBlock('future') +
-    '<div class="tpl-foot"><span>Batas pengeluaran <strong>' + fmtRp(spendLimit) + '</strong> (' + (100 - sel.future) + '%)</span>' +
-    '<span>Disisihkan <strong>' + fmtRp(futureAmt) + '</strong> (' + sel.future + '%)</span></div>';
+    '<div class="tpl-foot"><span>Batas pengeluaran <strong>' + fmtRp(spendLimit) + '</strong> (' + fmtPct(pctOf(spendLimit, income)) + '%)</span>' +
+    '<span>Disisihkan <strong>' + fmtRp(futureAmt) + '</strong> (' + fmtPct(pctOf(futureAmt, income)) + '%)</span></div>';
   const note = $('templateDetailNote');
-  if (note) note.textContent = 'Masa depan (' + sel.future + '%) tidak masuk batas pengeluaran — disisihkan di awal bulan untuk dana darurat, tabungan, dan cicilan.';
+  if (note) note.textContent = 'Masa depan (' + fmtPct(pctOf(futureAmt, income)) + '%) tidak masuk batas pengeluaran — disisihkan di awal bulan untuk dana darurat, tabungan, dan cicilan.';
   const applyBtn = $('templateApplyBtn');
   applyBtn.textContent = 'Pakai template ' + sel.name;
   applyBtn.onclick = () => {
@@ -753,79 +853,149 @@ function renderTemplates() {
 }
 
 // ---------- Editor template custom ----------
-// Satu template custom boleh dibuat beberapa, masing-masing punya nama
-// sendiri. Pembagian grup dan % kategori diedit di editor ini; total
-// pembagian grup harus 100% dan % kategori tiap grup harus sama dengan
-// % grupnya — dicek langsung saat mengetik (total live + peringatan
-// merah) dan dicek lagi saat Simpan. Setelah disimpan, template custom
-// dipakai persis seperti template bawaan (pilih -> lihat detail ->
-// Pakai template), dan aturan rebalance tetap berlaku karena batas
-// budget yang dihasilkan berasal dari templateLimits() yang sama.
+// Template custom menyimpan NOMINAL RUPIAH per kategori (amounts) —
+// itulah sumber kebenaran. % diturunkan dari nominal terhadap
+// pemasukan sebulan (acuan). Di editor, tiap baris kategori menampilkan
+// % DAN Rp bersamaan dan keduanya bisa diedit langsung, selalu sinkron
+// dua arah: ubah % -> Rp ikut berubah mengikuti pemasukan; ubah Rp ->
+// % ikut berubah. % grup = jumlah % kategori di grup itu (turunan).
+// Total batas pengeluaran + sisa dari pemasukan dihitung live dari
+// gabungan keduanya. Validasi: total nominal tidak boleh melebihi
+// pemasukan (peringatan merah bila over). Total TIDAK harus 100% —
+// pengguna boleh hanya menganggarkan sebagian pemasukan, sisanya
+// adalah sisa. Template custom lama (hanya %) tetap dibaca: nominalnya
+// diturunkan dari % x pemasukan saat dibuka.
 let editingCustomId = null;
 const CUSTOM_DEFAULT = { needs: 50, wants: 30, future: 20, shares: { makan: 22, belanja: 15, transport: 8, langganan: 5, jajan: 10, hiburan: 10, lainnya: 10, 'dana-darurat': 20 } };
+function customRefIncome() { return parseFormatted($('templateIncome').value); }
+function parsePctInput(v) { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(n) ? n : 0; }
 function customEditorValues() {
   const name = ($('customTplName').value || '').trim();
   const groups = {};
-  document.querySelectorAll('#customTplGroups [data-group-pct]').forEach((el) => { groups[el.getAttribute('data-group-pct')] = Number(el.value) || 0; });
+  document.querySelectorAll('#customTplGroups [data-group-pct]').forEach((el) => { groups[el.getAttribute('data-group-pct')] = parsePctInput(el.value); });
   const shares = {};
-  document.querySelectorAll('#customTplCats [data-cat-pct]').forEach((el) => { shares[el.getAttribute('data-cat-pct')] = Number(el.value) || 0; });
-  return { name, groups, shares };
+  document.querySelectorAll('#customTplCats [data-cat-pct]').forEach((el) => { shares[el.getAttribute('data-cat-pct')] = parsePctInput(el.value); });
+  const amounts = {};
+  document.querySelectorAll('#customTplCats [data-cat-amt]').forEach((el) => { amounts[el.getAttribute('data-cat-amt')] = parseFormatted(el.value); });
+  return { name, groups, shares, amounts, refIncome: customRefIncome() };
 }
 function validateCustom(values) {
   if (!values.name) return 'Isi nama template dulu (mis. "Template Ku").';
+  // Defensif: template custom lama / pemanggil lama mungkin tidak punya
+  // amounts — perlakukan yang hilang sebagai 0, jangan lempar error.
+  const amounts = values.amounts || {};
+  const shares = values.shares || {};
+  for (const c of CATS) {
+    if (!((amounts[c.id] || 0) >= 0)) return 'Nominal ' + c.label + ' harus Rp0 atau lebih.';
+    if (!((shares[c.id] || 0) >= 0)) return '% ' + c.label + ' harus angka 0 atau lebih.';
+  }
+  // Cek total dulu (sebelum rentang grup): kalau total nominal sudah
+  // melebihi pemasukan, itulah pesan yang paling membantu — % grup yang
+  // ikut >100% hanyalah akibatnya, bukan penyebabnya.
+  const total = CATS.reduce((s, c) => s + (amounts[c.id] || 0), 0);
+  if (values.refIncome > 0 && total > values.refIncome) return 'Total budget ' + fmtRp(total) + ' melebihi pemasukan ' + fmtRp(values.refIncome) + ' — kurangi nominal atau % kategorinya.';
   const g = values.groups;
   if (!['needs', 'wants', 'future'].every((k) => Number.isFinite(g[k]) && g[k] >= 0 && g[k] <= 100)) return 'Pembagian tiap grup harus angka 0–100.';
-  const total = g.needs + g.wants + g.future;
-  if (total !== 100) return 'Total pembagian harus 100% (sekarang ' + total + '%).';
-  for (const grp of ['needs', 'wants', 'future']) {
-    const sum = GROUP_CATS[grp].reduce((s, id) => s + (values.shares[id] || 0), 0);
-    if (sum !== g[grp]) return 'Total % kategori ' + GROUPS[grp] + ' harus sama dengan ' + g[grp] + '% (sekarang ' + sum + '%).';
-    for (const id of GROUP_CATS[grp]) {
-      if (!(values.shares[id] >= 0 && values.shares[id] <= 100)) return '% kategori harus angka 0–100.';
-    }
-  }
   return null;
+}
+// Sinkron dua arah % <-> Rp per kategori. Mengatur value input lain
+// secara programatik TIDAK memicu event 'input', jadi tidak ada loop.
+function syncCustomCatFromPct(pctEl) {
+  const row = pctEl.closest('.custom-cat-row'); if (!row) return;
+  const amtEl = row.querySelector('[data-cat-amt]'); if (!amtEl) return;
+  amtEl.value = formatThousands(Math.round(customRefIncome() * parsePctInput(pctEl.value) / 100));
+  updateCustomTotals();
+}
+function syncCustomCatFromAmt(amtEl) {
+  const row = amtEl.closest('.custom-cat-row'); if (!row) return;
+  const pctEl = row.querySelector('[data-cat-pct]'); if (!pctEl) return;
+  pctEl.value = fmtPct(pctOf(parseFormatted(amtEl.value), customRefIncome()), true);
+  updateCustomTotals();
+}
+// Ubah % grup: kategori di grup itu diskalakan proporsional mengikuti %
+// grup yang baru (nominal Rp ikut berubah). Kalau grup tadinya 0,
+// dibagi rata.
+function syncCustomGroupFromPct(groupEl) {
+  const grp = groupEl.getAttribute('data-group-pct');
+  const newPct = parsePctInput(groupEl.value);
+  const ids = GROUP_CATS[grp];
+  const oldSum = ids.reduce((s, id) => { const el = document.querySelector('#customTplCats [data-cat-pct="' + id + '"]'); return s + (el ? parsePctInput(el.value) : 0); }, 0);
+  if (oldSum > 0) {
+    ids.forEach((id) => {
+      const el = document.querySelector('#customTplCats [data-cat-pct="' + id + '"]');
+      if (!el) return;
+      el.value = fmtPct(parsePctInput(el.value) * newPct / oldSum, true);
+      syncCustomCatFromPct(el);
+    });
+  } else if (ids.length) {
+    const each = newPct / ids.length;
+    ids.forEach((id) => {
+      const el = document.querySelector('#customTplCats [data-cat-pct="' + id + '"]');
+      if (!el) return;
+      el.value = fmtPct(each, true);
+      syncCustomCatFromPct(el);
+    });
+  }
+  updateCustomTotals();
+}
+// Kalau pemasukan acuan berubah saat editor terbuka: nominal tetap,
+// % dihitung ulang dari nominal.
+function refreshCustomPctFromAmounts() {
+  const income = customRefIncome();
+  document.querySelectorAll('#customTplCats [data-cat-pct]').forEach((el) => {
+    const row = el.closest('.custom-cat-row');
+    const amtEl = row ? row.querySelector('[data-cat-amt]') : null;
+    if (amtEl) el.value = fmtPct(pctOf(parseFormatted(amtEl.value), income), true);
+  });
+  updateCustomTotals();
 }
 function updateCustomTotals() {
   const v = customEditorValues();
-  const income = parseFormatted($('templateIncome').value);
-  const total = v.groups.needs + v.groups.wants + v.groups.future;
+  const income = v.refIncome;
+  // % grup = jumlah % kategori di grup itu. Jangan timpa input grup yang
+  // sedang diketik (activeElement) — nanti angkanya meloncat saat mengetik.
+  ['needs', 'wants', 'future'].forEach((grp) => {
+    const sum = GROUP_CATS[grp].reduce((s, id) => s + (v.shares[id] || 0), 0);
+    const el = document.querySelector('#customTplGroups [data-group-pct="' + grp + '"]');
+    if (el && document.activeElement !== el) el.value = fmtPct(sum, true);
+  });
+  const totalAmt = CATS.reduce((s, c) => s + (v.amounts[c.id] || 0), 0);
+  const totalPct = CATS.reduce((s, c) => s + (v.shares[c.id] || 0), 0);
+  const sisa = income - totalAmt;
+  const over = income > 0 && totalAmt > income;
   const gt = $('customTplGroupTotal');
   if (gt) {
-    gt.innerHTML = 'Total pembagian: <span class="' + (total === 100 ? 'tpl-total-ok' : 'tpl-total-bad') + '">' + total + '%</span>' + (total === 100 ? ' — sudah 100%, bisa disimpan.' : ' — harus 100% untuk bisa disimpan.');
+    gt.innerHTML = 'Total batas pengeluaran: <strong>' + fmtRp(totalAmt) + '</strong> (' + fmtPct(totalPct) + '%) · Sisa dari pemasukan: <span class="' + (over ? 'tpl-total-bad' : 'tpl-total-ok') + '">' + fmtRp(sisa) + '</span>' + (over ? ' — melebihi pemasukan, kurangi nominal atau % kategorinya.' : ' — sudah pas, bisa disimpan.');
   }
   const ct = $('customTplCatTotal');
   if (ct) {
     const parts = ['needs', 'wants', 'future'].map((grp) => {
-      const sum = GROUP_CATS[grp].reduce((s, id) => s + (v.shares[id] || 0), 0);
-      const ok = sum === v.groups[grp];
-      return GROUPS[grp] + ' ' + sum + '%/' + v.groups[grp] + '% ' + (ok ? '✓' : '✗');
+      const amt = GROUP_CATS[grp].reduce((s, id) => s + (v.amounts[id] || 0), 0);
+      const pct = GROUP_CATS[grp].reduce((s, id) => s + (v.shares[id] || 0), 0);
+      return GROUPS[grp] + ' ' + fmtRp(amt) + ' (' + fmtPct(pct) + '%)';
     });
-    const allOk = ['needs', 'wants', 'future'].every((grp) => GROUP_CATS[grp].reduce((s, id) => s + (v.shares[id] || 0), 0) === v.groups[grp]);
-    ct.innerHTML = 'Total % kategori per grup: ' + parts.join(' · ') + ' — <span class="' + (allOk ? 'tpl-total-ok' : 'tpl-total-bad') + '">' + (allOk ? 'sudah cocok.' : 'harus cocok dengan % grupnya.') + '</span>';
+    ct.textContent = 'Per grup: ' + parts.join(' · ') + '.';
   }
-  // Perbarui perkiraan Rp tiap kategori mengikuti pemasukan sebulan.
-  document.querySelectorAll('#customTplCats [data-cat-pct]').forEach((el) => {
-    const amt = el.closest('.custom-cat-row').querySelector('.custom-cat-amt');
-    if (amt) amt.textContent = fmtRp(income * (Number(el.value) || 0) / 100);
-  });
 }
 function renderCustomEditorInputs(values) {
   const gWrap = $('customTplGroups');
   gWrap.innerHTML = ['needs', 'wants', 'future'].map((grp) =>
-    '<label>' + GROUPS[grp] + ' (%)<input type="number" min="0" max="100" step="1" inputmode="numeric" data-group-pct="' + grp + '" value="' + values.groups[grp] + '"></label>').join('');
+    '<label>' + GROUPS[grp] + ' (%)<input type="number" min="0" max="100" step="0.01" inputmode="decimal" data-group-pct="' + grp + '" value="' + fmtPct(values.groups[grp], true) + '"></label>').join('');
   const cWrap = $('customTplCats');
   cWrap.innerHTML = ['needs', 'wants', 'future'].map((grp) => {
     const rows = GROUP_CATS[grp].map((id) => {
       const c = CATS.find((x) => x.id === id);
       return '<div class="custom-cat-row"><span>' + esc(c.label) + '</span>' +
-        '<input type="number" min="0" max="100" step="1" inputmode="numeric" data-cat-pct="' + id + '" value="' + (values.shares[id] || 0) + '" aria-label="% ' + esc(c.label) + '">' +
-        '<span>%</span><span class="custom-cat-amt"></span></div>';
+        '<input type="number" min="0" max="100" step="0.01" inputmode="decimal" data-cat-pct="' + id + '" value="' + fmtPct(values.shares[id] || 0, true) + '" aria-label="% ' + esc(c.label) + '">' +
+        '<span>%</span>' +
+        '<input type="text" inputmode="numeric" autocomplete="off" data-cat-amt="' + id + '" value="' + formatThousands(values.amounts[id] || 0) + '" aria-label="Rp ' + esc(c.label) + '">' +
+        '<span>Rp</span></div>';
     }).join('');
     return '<div class="custom-cat-group">' + GROUPS[grp] + '</div>' + rows;
   }).join('');
-  gWrap.querySelectorAll('input').forEach((el) => el.addEventListener('input', updateCustomTotals));
-  cWrap.querySelectorAll('input').forEach((el) => el.addEventListener('input', updateCustomTotals));
+  gWrap.querySelectorAll('input').forEach((el) => el.addEventListener('input', () => syncCustomGroupFromPct(el)));
+  cWrap.querySelectorAll('[data-cat-pct]').forEach((el) => el.addEventListener('input', () => syncCustomCatFromPct(el)));
+  cWrap.querySelectorAll('[data-cat-amt]').forEach((el) => { attachThousandsInput(el); el.addEventListener('input', () => syncCustomCatFromAmt(el)); });
 }
 function openCustomEditor(id) {
   editingCustomId = id || null;
@@ -833,9 +1003,23 @@ function openCustomEditor(id) {
   const base = existing && isCustomTemplate(existing.id) ? existing : null;
   $('customTplEditorTitle').textContent = base ? 'Ubah template: ' + base.name : 'Buat template sendiri';
   $('customTplName').value = base ? base.name : '';
-  const values = base
-    ? { name: base.name, groups: { needs: base.needs, wants: base.wants, future: base.future }, shares: Object.assign({}, base.shares) }
-    : { name: '', groups: { needs: CUSTOM_DEFAULT.needs, wants: CUSTOM_DEFAULT.wants, future: CUSTOM_DEFAULT.future }, shares: Object.assign({}, CUSTOM_DEFAULT.shares) };
+  const income = customRefIncome();
+  let values;
+  if (base) {
+    // Nominal tersimpan adalah sumber kebenaran; template custom lama
+    // yang hanya punya % diturunkan nominalnya dari % x pemasukan kini.
+    const amounts = {};
+    CATS.forEach((c) => { amounts[c.id] = base.amounts ? Math.max(0, Math.round(Number(base.amounts[c.id]) || 0)) : Math.round(income * (base.shares[c.id] || 0) / 100); });
+    const shares = {};
+    CATS.forEach((c) => { shares[c.id] = pctOf(amounts[c.id], income); });
+    const groups = {};
+    ['needs', 'wants', 'future'].forEach((grp) => { groups[grp] = GROUP_CATS[grp].reduce((s, i2) => s + (shares[i2] || 0), 0); });
+    values = { name: base.name, groups, shares, amounts };
+  } else {
+    const amounts = {};
+    CATS.forEach((c) => { amounts[c.id] = Math.round(income * (CUSTOM_DEFAULT.shares[c.id] || 0) / 100); });
+    values = { name: '', groups: { needs: CUSTOM_DEFAULT.needs, wants: CUSTOM_DEFAULT.wants, future: CUSTOM_DEFAULT.future }, shares: Object.assign({}, CUSTOM_DEFAULT.shares), amounts };
+  }
   renderCustomEditorInputs(values);
   $('customTplError').classList.add('hidden');
   show($('customTplEditor'), true);
@@ -849,12 +1033,18 @@ function saveCustomTemplate() {
   const errEl = $('customTplError');
   if (err) { errEl.textContent = err; errEl.classList.remove('hidden'); return; }
   errEl.classList.add('hidden');
+  // Simpan nominal sebagai sumber kebenaran; % dan % grup diturunkan
+  // dari nominal terhadap pemasukan acuan saat menyimpan.
+  const shares = {};
+  CATS.forEach((c) => { shares[c.id] = Math.round(pctOf(v.amounts[c.id], v.refIncome) * 100) / 100; });
+  const groups = {};
+  ['needs', 'wants', 'future'].forEach((grp) => { groups[grp] = Math.round(GROUP_CATS[grp].reduce((s, i2) => s + (shares[i2] || 0), 0) * 100) / 100; });
   const list = customTemplates(profile);
   if (editingCustomId) {
     const t = list.find((x) => x.id === editingCustomId);
-    if (t) { t.name = v.name; t.needs = v.groups.needs; t.wants = v.groups.wants; t.future = v.groups.future; t.shares = v.shares; }
+    if (t) { t.name = v.name; t.needs = groups.needs; t.wants = groups.wants; t.future = groups.future; t.shares = shares; t.amounts = Object.assign({}, v.amounts); t.refIncome = v.refIncome; }
   } else {
-    const t = { id: 'custom-' + uid(), name: v.name, needs: v.groups.needs, wants: v.groups.wants, future: v.groups.future, desc: 'Template custom buatan sendiri — pembagian dan kategori ditentukan sendiri.', shares: v.shares };
+    const t = { id: 'custom-' + uid(), name: v.name, needs: groups.needs, wants: groups.wants, future: groups.future, desc: 'Template custom buatan sendiri — nominal tiap kategori ditentukan sendiri.', shares, amounts: Object.assign({}, v.amounts), refIncome: v.refIncome };
     list.push(t);
     editingCustomId = t.id;
   }
@@ -1363,6 +1553,7 @@ function importBackup(file) {
 function init() {
   if (typeof document === 'undefined') return;
   markIOS();
+  preventDoubleTapZoom();
   try {
     if (!window.localStorage) showLoadError('Penyimpanan lokal tidak tersedia di browser ini.');
   } catch (e) { showLoadError('Penyimpanan lokal tidak tersedia di browser ini.'); }
@@ -1408,8 +1599,18 @@ function init() {
   window.__renderTypeToggle = renderTypeToggle;
   $('typeExpenseBtn').addEventListener('click', () => { txType = 'expense'; editingTxId = null; renderTypeToggle(); });
   $('typeIncomeBtn').addEventListener('click', () => { txType = 'income'; editingTxId = null; renderTypeToggle(); });
+  // Pasang max secepatnya (script ada di akhir <body>, DOM sudah ada).
+  applyDateLimits();
   renderTypeToggle();
   $('txDate').value = todayStr();
+  applyDateLimits();
+  // Tanggal: max dipasang ulang SETIAP KALI field disentuh, supaya
+  // picker iOS yang dibuka selalu membaca max hari ini yang segar;
+  // tanggal masa depan ditolak langsung saat diubah, bukan cuma saat Simpan.
+  $('txDate').addEventListener('focus', () => { applyDateLimits(); });
+  $('txDate').addEventListener('click', () => { applyDateLimits(); });
+  $('txDate').addEventListener('change', rejectFutureTxDate);
+  $('txDate').addEventListener('input', rejectFutureTxDate);
   $('txForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const err = $('txError');
@@ -1459,11 +1660,17 @@ function init() {
   attachThousandsInput($('budgetEditAmount'));
   // Template custom: buat / ubah / hapus (per profil, tersimpan di localStorage).
   $('newCustomTplBtn').addEventListener('click', () => openCustomEditor(null));
+  // Kalau pemasukan acuan berubah saat editor custom terbuka: nominal
+  // tetap, % dihitung ulang dari nominal.
+  $('templateIncome').addEventListener('input', () => { if (!$('customTplEditor').classList.contains('hidden')) refreshCustomPctFromAmounts(); });
   $('customTplSave').addEventListener('click', saveCustomTemplate);
   $('customTplCancel').addEventListener('click', () => { show($('customTplEditor'), false); editingCustomId = null; });
   $('customTplFillBtn').addEventListener('click', () => {
     const v = customEditorValues();
-    renderCustomEditorInputs({ name: v.name, groups: { needs: CUSTOM_DEFAULT.needs, wants: CUSTOM_DEFAULT.wants, future: CUSTOM_DEFAULT.future }, shares: Object.assign({}, CUSTOM_DEFAULT.shares) });
+    const income = customRefIncome();
+    const amounts = {};
+    CATS.forEach((c) => { amounts[c.id] = Math.round(income * (CUSTOM_DEFAULT.shares[c.id] || 0) / 100); });
+    renderCustomEditorInputs({ name: v.name, groups: { needs: CUSTOM_DEFAULT.needs, wants: CUSTOM_DEFAULT.wants, future: CUSTOM_DEFAULT.future }, shares: Object.assign({}, CUSTOM_DEFAULT.shares), amounts });
     updateCustomTotals();
   });
   $('customTplEditBtn').addEventListener('click', () => { if (selectedTemplateId) openCustomEditor(selectedTemplateId); });
@@ -1481,6 +1688,9 @@ function init() {
   $('budgetEditCancel').addEventListener('click', () => { show($('budgetEditCard'), false); editingBudgetCat = null; });
   // Laporan
   $('monthPicker').value = currentMonthStr();
+  applyDateLimits();
+  $('monthPicker').addEventListener('focus', () => { applyDateLimits(); });
+  $('monthPicker').addEventListener('click', () => { applyDateLimits(); });
   $('monthPicker').addEventListener('change', () => {
     const v = $('monthPicker').value;
     if (isFutureMonth(v)) { const e = $('reportError'); e.textContent = FUTURE_MONTH_MSG; e.classList.remove('hidden'); $('monthPicker').value = currentMonthStr(); renderReport(); return; }
@@ -1517,5 +1727,7 @@ if (typeof module !== 'undefined' && module.exports) {
     todayStr, currentMonthStr, isFutureDate, isFutureMonth, shiftMonth, monthLabel,
     fmtRp, fmtDateId, buildXlsx, buildCsv, buildPdf, pdfFromLines, buildZip, crc32,
     monthTotals, categoryActual, reportData, formatThousands, parseFormatted, digitsOnly, fmtRpShort,
+    APP_VERSION, applyDateLimits, rejectFutureTxDate, markIOS, dateInputIsContentBox,
+    fmtPct, pctOf,
   };
 }
