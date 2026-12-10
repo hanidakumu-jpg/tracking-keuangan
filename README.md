@@ -1,4 +1,4 @@
-# Tracking Keuangan — Paket Siap Hosting (GitHub Pages, TANPA LOGIN)
+# Tracking Keuangan (GitHub Pages, TANPA LOGIN)
 
 Web tracking keuangan berbahasa Indonesia, **tanpa login, tanpa akun, tanpa server**: buka web, buat profil dengan nama tampilan saja, dan datanya tersimpan di perangkat masing-masing — terpisah per profil.
 
