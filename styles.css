@@ -102,8 +102,8 @@ input, select { min-width: 0; width: 100%; max-width: 100%; padding: 12px; borde
    scroll horizontal. Ditahan dengan: width/max-width 100%, min-width 0
    di SEMUA rantai (label, grid item, kartu), box-sizing border-box,
    appearance textfield, dan overflow-x clip di kartu/container. */
-input[type="date"], input[type="month"] { appearance: textfield; -webkit-appearance: textfield; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
-input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; flex: none; }
+input[type="date"], input[type="month"] { appearance: textfield; -webkit-appearance: textfield; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; overflow: hidden; }
+input[type="date"]::-webkit-calendar-picker-indicator, input[type="month"]::-webkit-calendar-picker-indicator { cursor: pointer; flex: none; }
 .cat-note-row > *, .report-actions > * { min-width: 0; }
 @supports (-webkit-touch-callout: none) {
   /* Kompensasi khusus iOS Safari: paksa lebar date/month input mengikuti
@@ -111,6 +111,9 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; flex: n
      dengan ellipsis daripada mendorong kartu keluar. */
   input[type="date"], input[type="month"] { width: 100%; max-width: 100%; min-width: 0; font-size: 15px; }
   .cat-note-row, .report-actions { min-width: 0; }
+  .report-actions label { overflow: hidden; }
+  .month-nav { min-width: 0; max-width: 100%; }
+  .month-label { max-width: 132px; }
 }
 .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; }
 .row > * { min-width: 0; }
@@ -137,12 +140,27 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; flex: n
 .list-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
 
 /* ---------- Kartu saldo ---------- */
-.balance-card { background: linear-gradient(135deg, var(--balance1), var(--balance2)); color: #fff; border-radius: 20px; padding: 20px; position: relative; overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06) inset; }
-.balance-card::after { content: ""; position: absolute; top: -70px; right: -40px; width: 220px; height: 220px; border-radius: 50%; background: var(--balance-glow); filter: blur(10px); pointer-events: none; }
-.month-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; position: relative; z-index: 1; }
+.balance-card { background: linear-gradient(135deg, var(--balance1), var(--balance2)); color: #fff; border-radius: 20px; padding: 20px; position: relative; overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06) inset; min-width: 0; }
+/* Lingkaran glow dekoratif HARUS tetap di dalam kartu: dulu right:-40px
+   sehingga scrollWidth kartu = lebar kartu + 40px di semua lebar layar —
+   itulah yang membuat isi kartu (termasuk pemilih bulan) terasa
+   "tembus kotak". Sekarang right:0, glow tetap terlihat tapi tidak
+   pernah keluar dari kotak kartu. */
+.balance-card::after { content: ""; position: absolute; top: -70px; right: 0; width: 220px; height: 220px; border-radius: 50%; background: var(--balance-glow); filter: blur(10px); pointer-events: none; }
+/* Pemilih bulan TIDAK BOLEH TEMBUS KOTAK (bug susulan setelah perbaikan
+   kolom tanggal): baris ‹ label › dulu lebarnya kaku 228px
+   (40 + 132 + 40 + gap) dan rata kiri, sehingga di HP sempit ia
+   memaksa kartu melebar dan terlihat tidak pas. Sekarang: baris bisa
+   mengecil (min-width:0, max-width:100%), label fleksibel
+   (flex:1 1 0, max-width:132px — tetap 132px untuk nama bulan yang
+   muat, jadi panah tidak bergeser saat ganti bulan) dan terpotong
+   dengan ellipsis bila benar-benar tidak muat, bukan mendorong kartu.
+   Baris juga di-tengah (justify-content:center) supaya ‹ label ›
+   selalu pas di tengah kartu. */
+.month-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; position: relative; z-index: 1; min-width: 0; max-width: 100%; justify-content: center; }
 .month-arrow { width: 40px; height: 40px; flex: none; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .month-arrow:disabled { opacity: 0.35; cursor: not-allowed; }
-.month-label { width: 132px; flex: none; text-align: center; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; }
+.month-label { flex: 1 1 0; min-width: 0; width: auto; max-width: 132px; text-align: center; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .balance-label { margin: 0; opacity: 0.85; font-size: 14px; position: relative; z-index: 1; }
 .balance-value { margin: 2px 0 14px; font-size: 38px; font-weight: 800; letter-spacing: -0.01em; position: relative; z-index: 1; }
 .balance-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; position: relative; z-index: 1; }
@@ -243,6 +261,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; flex: n
 .preview { background: var(--surface2); border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-top: 10px; }
 
 /* ---------- Grafik ---------- */
+/* Pembungkus grafik: grafik (canvas) tidak boleh menembus kotak kartu —
+   min-width:0 + overflow clip di semua rantai, canvas width:100%. */
+.chart-wrap { min-width: 0; overflow-x: hidden; overflow-x: clip; }
+.chart-wrap canvas { max-width: 100%; }
 canvas { width: 100%; height: auto; display: block; }
 .cat-bars { margin-top: 10px; }
 .cat-bar-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) 90px; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 6px; }
@@ -253,7 +275,10 @@ canvas { width: 100%; height: auto; display: block; }
 .report-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .report-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .report-actions > * { min-width: 0; }
-.report-actions label { margin-bottom: 0; }
+.report-actions label { margin-bottom: 0; overflow: hidden; }
+/* Label pemilih bulan tidak boleh dilewati input-nya: overflow:hidden di
+   label memotong tampilan input bulan yang meluap di iOS Safari,
+   bukannya membiarkan input menembus kotak kartu laporan. */
 .report-actions .btn { min-height: 52px; }
 .stat-box { background: var(--surface2); border-radius: 12px; padding: 12px; }
 .stat-box small { color: var(--dim); display: block; font-size: 12px; }

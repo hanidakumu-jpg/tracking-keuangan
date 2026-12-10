@@ -79,6 +79,13 @@
         </div>
 
         <div class="card">
+          <h2>Saldo harian</h2>
+          <p class="muted" id="dailyBalSub">Saldo naik-turun tiap tanggal di bulan ini.</p>
+          <div class="chart-wrap"><canvas id="dailyBalChart" width="640" height="240" aria-label="Grafik saldo harian bulan ini"></canvas></div>
+          <p id="dailyBalEmpty" class="muted hidden" style="text-align:center;padding:28px 0">Belum ada transaksi di bulan ini.</p>
+        </div>
+
+        <div class="card">
           <h2>Riwayat transaksi</h2>
           <p class="muted">Cari catatan, saring masuk/keluar, ubah, atau hapus barisnya. Tampil maksimal 10 per halaman — geser kanan/kiri atau pakai panah untuk halaman berikutnya.</p>
           <input id="txSearch" type="search" placeholder="Cari transaksi... mis. kopi" aria-label="Cari transaksi">
@@ -176,6 +183,14 @@
       </div>
       <p id="reportStatus" class="muted small"></p>
       <p id="reportError" class="error hidden"></p>
+    </div>
+
+    <div class="card">
+      <h2>Pemasukan vs pengeluaran per bulan</h2>
+      <p class="muted" id="monthlyBarSub">6 bulan terakhir.</p>
+      <div class="chart-wrap"><canvas id="monthlyBarChart" width="900" height="260" aria-label="Grafik pemasukan vs pengeluaran per bulan"></canvas></div>
+      <div class="split-legend" id="monthlyBarLegend"><span><span class="tpl-dot" style="background:var(--income)"></span> Pemasukan</span><span><span class="tpl-dot" style="background:var(--expense)"></span> Pengeluaran</span></div>
+      <p id="monthlyBarEmpty" class="muted hidden" style="text-align:center;padding:28px 0">Belum ada transaksi dalam 6 bulan terakhir.</p>
     </div>
 
     <div class="card" id="profilSection">

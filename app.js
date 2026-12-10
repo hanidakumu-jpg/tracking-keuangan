@@ -116,6 +116,16 @@ function fmtRp(n) {
   return 'Rp' + v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 function fmtNum(n) { return (Math.round(Number(n) || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+// Rupiah ringkas untuk label sumbu grafik: Rp2,5 jt / Rp500 rb / Rp0.
+function fmtRpShort(n) {
+  const v = Math.round(Number(n) || 0);
+  const neg = v < 0, a = Math.abs(v);
+  let s;
+  if (a >= 1000000) s = (a / 1000000).toFixed(1).replace('.', ',').replace(/,0$/, '') + ' jt';
+  else if (a >= 1000) s = Math.round(a / 1000) + ' rb';
+  else s = String(a);
+  return (neg ? '−Rp' : 'Rp') + s;
+}
 
 // ---------- Format ribuan live di input angka ----------
 // Tampilan memakai titik pemisah ribuan (id-ID): ketik 10000 -> "10.000".
@@ -302,7 +312,12 @@ function applyTheme(name) {
     b.textContent = t === 'hijau' ? '\u2600 Mode Terang' : '\u263E Mode Gelap';
   });
   saveGlobalTheme(t);
-  if (profile) { profile.theme = t; saveStore(); }
+  if (profile) {
+    profile.theme = t; saveStore();
+    // Grafik canvas menyimpan piksel, bukan gaya — jadi setelah ganti
+    // tema semua grafik harus digambar ulang supaya warnanya ikut tema.
+    try { renderCatChart(); renderDailyBalChart(); renderMonthlyBarChart(); } catch (e) {}
+  }
 }
 function toggleTheme() { applyTheme(currentTheme() === 'hijau' ? 'terang' : 'hijau'); }
 function currentTheme() { return themeName; }
@@ -422,6 +437,131 @@ function renderCatChart() {
       '<span style="text-align:right;font-weight:700">' + fmtRp(actual[c.id]) + '</span></div>';
   }).join('');
 }
+// ---------- Grafik saldo harian bulan ini ----------
+// Garis saldo naik-turun tiap tanggal di bulan yang dipilih: mulai dari
+// Rp0 di tanggal 1, lalu naik saat ada pemasukan dan turun saat ada
+// pengeluaran. Mengikuti transaksi yang dicatat — tambah transaksi di
+// tanggal berbeda, garisnya langsung berubah. Warna diambil dari token
+// tema (--accent/--dim/--border) supaya ikut Gelap/Terang.
+function renderDailyBalChart() {
+  const cv = $('dailyBalChart'), empty = $('dailyBalEmpty'), sub = $('dailyBalSub');
+  if (!cv) return;
+  if (sub) sub.textContent = 'Saldo naik-turun tiap tanggal di ' + monthLabel(viewMonth) + '.';
+  const txs = monthTransactions(profile, viewMonth);
+  const hasTx = txs.length > 0;
+  cv.style.display = hasTx ? '' : 'none';
+  if (empty) empty.classList.toggle('hidden', hasTx);
+  if (!hasTx) return;
+  let ctx = null;
+  try { ctx = cv.getContext && cv.getContext('2d'); } catch (e) { return; }
+  if (!ctx) return;
+  const days = daysInMonth(viewMonth);
+  const byDay = {};
+  txs.forEach((t) => {
+    const d = Number(t.date.slice(8, 10));
+    byDay[d] = (byDay[d] || 0) + (t.type === 'income' ? t.amount : -t.amount);
+  });
+  let bal = 0; const pts = [];
+  for (let d = 1; d <= days; d++) { bal += (byDay[d] || 0); pts.push(bal); }
+  const W = cv.width, H = cv.height, padL = 56, padR = 10, padB = 22, padT = 12;
+  const cs = getComputedStyle(document.documentElement);
+  const line = (cs.getPropertyValue('--accent').trim() || '#2f9e6e');
+  const text = (cs.getPropertyValue('--dim').trim() || '#8aa396');
+  const grid = (cs.getPropertyValue('--border').trim() || '#223329');
+  const min = Math.min.apply(null, pts.concat([0])), max = Math.max.apply(null, pts.concat([1]));
+  const span = Math.max(max - min, 1);
+  const X = (i) => padL + (i / Math.max(days - 1, 1)) * (W - padL - padR);
+  const Y = (v) => padT + (1 - (v - min) / span) * (H - padT - padB);
+  ctx.clearRect(0, 0, W, H);
+  // Garis grid + label sumbu Y (bawah, tengah, atas) — ringkas, tidak bertumpuk.
+  ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'right';
+  [min, (min + max) / 2, max].forEach((v) => {
+    const y = Y(v);
+    ctx.strokeStyle = grid; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillStyle = text; ctx.fillText(fmtRpShort(v), padL - 6, y + 4);
+  });
+  // Isi area di bawah garis (transparan).
+  ctx.beginPath();
+  pts.forEach((v, i) => { if (i === 0) ctx.moveTo(X(i), Y(v)); else ctx.lineTo(X(i), Y(v)); });
+  ctx.lineTo(X(days - 1), H - padB); ctx.lineTo(X(0), H - padB); ctx.closePath();
+  ctx.fillStyle = line; ctx.globalAlpha = 0.14; ctx.fill(); ctx.globalAlpha = 1;
+  // Garis saldo + titik di ujung (saldo akhir bulan).
+  ctx.beginPath();
+  pts.forEach((v, i) => { if (i === 0) ctx.moveTo(X(i), Y(v)); else ctx.lineTo(X(i), Y(v)); });
+  ctx.strokeStyle = line; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(X(days - 1), Y(pts[days - 1]), 3.5, 0, Math.PI * 2); ctx.fillStyle = line; ctx.fill();
+  // Label tanggal tiap 5 hari saja (1, 6, 11, 16, 21, 26, terakhir)
+  // supaya tidak bertumpuk di HP.
+  ctx.fillStyle = text; ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center';
+  const marks = [];
+  for (let d = 1; d <= days; d += 5) marks.push(d);
+  if (marks[marks.length - 1] !== days) marks.push(days);
+  marks.forEach((d) => ctx.fillText(String(d), X(d - 1), H - 7));
+}
+
+// ---------- Grafik pemasukan vs pengeluaran per bulan ----------
+// Batang berkelompok per bulan: pemasukan (hijau) vs pengeluaran (merah).
+// Menampilkan 6 bulan terakhir yang ada datanya, selalu termasuk bulan
+// berjalan — tambah transaksi di bulan lalu, batangnya langsung berubah.
+function renderMonthlyBarChart() {
+  const cv = $('monthlyBarChart'), empty = $('monthlyBarEmpty'), sub = $('monthlyBarSub'), legend = $('monthlyBarLegend');
+  if (!cv) return;
+  const SHORT_M = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const cur = currentMonthStr();
+  const withData = [];
+  for (let back = 11; back >= 0; back--) {
+    const ym = shiftMonth(cur, -back);
+    const t = monthTotals(profile, ym);
+    if (t.income > 0 || t.expense > 0) withData.push(ym);
+  }
+  let list = withData.slice(-6);
+  if (list.indexOf(cur) === -1) list.push(cur);
+  list = list.slice(-6);
+  const hasData = withData.length > 0;
+  cv.style.display = hasData ? '' : 'none';
+  if (legend) legend.style.display = hasData ? '' : 'none';
+  if (empty) empty.classList.toggle('hidden', hasData);
+  if (sub) {
+    if (hasData) {
+      const f = list[0].split('-'), l = list[list.length - 1].split('-');
+      sub.textContent = 'Pemasukan (hijau) vs pengeluaran (merah) — ' + SHORT_M[Number(f[1]) - 1] + ' ' + f[0] + ' s.d. ' + SHORT_M[Number(l[1]) - 1] + ' ' + l[0] + '.';
+    } else sub.textContent = '6 bulan terakhir.';
+  }
+  if (!hasData) return;
+  const labels = list.map((ym) => { const p = ym.split('-'); return SHORT_M[Number(p[1]) - 1] + ' ’' + p[0].slice(2); });
+  const inc = list.map((ym) => monthTotals(profile, ym).income);
+  const exp = list.map((ym) => monthTotals(profile, ym).expense);
+  let ctx = null;
+  try { ctx = cv.getContext && cv.getContext('2d'); } catch (e) { return; }
+  if (!ctx) return;
+  const W = cv.width, H = cv.height, padL = 56, padR = 10, padB = 22, padT = 12;
+  const cs = getComputedStyle(document.documentElement);
+  const cIn = (cs.getPropertyValue('--income').trim() || '#4ade80');
+  const cOut = (cs.getPropertyValue('--expense').trim() || '#fb7185');
+  const text = (cs.getPropertyValue('--dim').trim() || '#8aa396');
+  const grid = (cs.getPropertyValue('--border').trim() || '#223329');
+  const max = Math.max.apply(null, inc.concat(exp, [1]));
+  const n = list.length, gw = (W - padL - padR) / n, bw = Math.min(24, gw * 0.3);
+  const Y = (v) => padT + (1 - v / max) * (H - padT - padB);
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = '11px system-ui, sans-serif';
+  [0, max / 2, max].forEach((v) => {
+    ctx.strokeStyle = grid; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, Y(v)); ctx.lineTo(W - padR, Y(v)); ctx.stroke();
+    ctx.fillStyle = text; ctx.textAlign = 'right'; ctx.fillText(fmtRpShort(v), padL - 6, Y(v) + 4);
+  });
+  list.forEach((_, i) => {
+    const cx = padL + gw * i + gw / 2;
+    ctx.fillStyle = cIn;
+    ctx.fillRect(cx - bw - 2, Y(inc[i]), bw, H - padB - Y(inc[i]));
+    ctx.fillStyle = cOut;
+    ctx.fillRect(cx + 2, Y(exp[i]), bw, H - padB - Y(exp[i]));
+    ctx.fillStyle = text; ctx.textAlign = 'center';
+    ctx.fillText(labels[i], cx, H - 7);
+  });
+}
+
 function renderHistory() {
   const list = filteredTransactions();
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
@@ -600,7 +740,7 @@ function renderReport() {
 }
 function renderAll() {
   if (!profile) return;
-  renderBalance(); renderCatChart(); renderHistory(); renderBudget(); renderTemplates(); renderReport(); renderProfileSwitch();
+  renderBalance(); renderCatChart(); renderDailyBalChart(); renderMonthlyBarChart(); renderHistory(); renderBudget(); renderTemplates(); renderReport(); renderProfileSwitch();
   $('profileSummary').innerHTML = '<p><strong>' + esc(profile.name) + '</strong><br><span class="muted small">' + profileTransactions(profile).length + ' transaksi · ' + store.profiles.length + ' profil di perangkat ini</span></p>';
 }
 
@@ -1150,6 +1290,6 @@ if (typeof module !== 'undefined' && module.exports) {
     TEMPLATES, CATS, templateLimits, rebalanceGroup, rebalancePreview, groupTotal,
     todayStr, currentMonthStr, isFutureDate, isFutureMonth, shiftMonth, monthLabel,
     fmtRp, fmtDateId, buildXlsx, buildCsv, buildPdf, pdfFromLines, buildZip, crc32,
-    monthTotals, categoryActual, reportData, formatThousands, parseFormatted, digitsOnly,
+    monthTotals, categoryActual, reportData, formatThousands, parseFormatted, digitsOnly, fmtRpShort,
   };
 }
