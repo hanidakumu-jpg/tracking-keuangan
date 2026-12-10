@@ -221,6 +221,9 @@ let viewMonth = currentMonthStr();
 let txFilter = 'all';
 let txSearch = '';
 let txPage = 1;
+let txType = 'expense';
+let txCat = 'makan';
+let editingTxId = null;
 const PAGE_SIZE = 10;
 let editingBudgetCat = null;
 
@@ -241,14 +244,17 @@ if (typeof window !== 'undefined') {
 }
 
 // ---------- Tema ----------
-const THEMES = ['hijau', 'terang', 'sage'];
+const THEMES = ['hijau', 'terang'];
 function applyTheme(name) {
   const t = THEMES.includes(name) ? name : 'hijau';
   if (typeof document !== 'undefined') document.documentElement.setAttribute('data-theme', t);
-  const a = $('themeSelect'); if (a) a.value = t;
-  const b = $('themeSelectProfile'); if (b) b.value = t;
+  // Satu tombol toggle: sekali pencet ganti gelap <-> terang.
+  document.querySelectorAll('[data-theme-toggle]').forEach((b) => {
+    b.textContent = t === 'hijau' ? '\u2600 Mode Terang' : '\u263E Mode Gelap';
+  });
   if (profile) { profile.theme = t; saveStore(); }
 }
+function toggleTheme() { applyTheme(currentTheme() === 'hijau' ? 'terang' : 'hijau'); }
 function currentTheme() { return (profile && profile.theme) || 'hijau'; }
 
 // ---------- Batas tanggal realtime ----------
@@ -284,7 +290,7 @@ function openProfile(id) {
   store.activeProfileId = id; profile = p; saveStore();
   viewMonth = currentMonthStr(); txPage = 1;
   applyTheme(p.theme || 'hijau');
-  show($('profileView'), false); show($('appView'), true); show($('switchProfileBtn'), true);
+  show($('profileView'), false); show($('appView'), true); show($('profilePill'), true);
   document.body.classList.remove('is-auth');
   renderAll();
 }
@@ -307,6 +313,7 @@ function avatarColor(catId) {
 function renderBalance() {
   const t = monthTotals(profile, viewMonth);
   $('headerTitle').textContent = 'Laporan Keuangan (' + profile.name + ')';
+  const pillName = $('profilePillName'); if (pillName) pillName.textContent = profile.name;
   $('headerSub').textContent = 'Laporan bulan ' + monthLabel(viewMonth);
   $('monthLabel').textContent = monthLabel(viewMonth);
   $('balanceValue').textContent = fmtRp(t.balance);
@@ -336,11 +343,24 @@ function drawBarChart(canvas, labels, values, color) {
     ctx.fillText(String(lab).slice(0, 10), padL + bw * i + bw / 2, H - 7);
   });
 }
+function fmtDateId(iso) {
+  if (!iso) return '';
+  const parts = iso.split('-'); if (parts.length < 3) return iso;
+  const short = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return Number(parts[2]) + ' ' + short[Number(parts[1]) - 1] + ' ' + parts[0];
+}
 function renderCatChart() {
   const actual = categoryActual(profile, viewMonth);
+  const totalExp = Object.values(actual).reduce((a, b) => a + b, 0);
+  const sub = $('catChartSub'); if (sub) sub.textContent = monthLabel(viewMonth) + ', dari yang terbesar.';
+  const cv = $('catChart'); if (cv) cv.style.display = totalExp ? '' : 'none';
+  if (!totalExp) {
+    $('catBars').innerHTML = '<p class="muted" style="text-align:center;padding:28px 0">Belum ada pengeluaran.</p>';
+    return;
+  }
   const labels = CATS.map((c) => c.label);
   const values = CATS.map((c) => actual[c.id]);
-  drawBarChart($('catChart'), labels, values);
+  drawBarChart(cv, labels, values);
   const max = Math.max.apply(null, values.concat([1]));
   $('catBars').innerHTML = CATS.map((c) => {
     const pct = max ? Math.round(actual[c.id] / max * 100) : 0;
@@ -365,11 +385,13 @@ function renderHistory() {
       const initial = (CAT_LABEL[t.category] || '?').charAt(0).toUpperCase();
       return '<div class="tx-row"><span class="tx-avatar" style="background:' + avatarColor(t.category) + '">' + esc(initial) + '</span>' +
         '<div class="tx-main"><div class="tx-name">' + esc(t.note || CAT_LABEL[t.category] || '') + '</div>' +
-        '<div class="tx-meta">' + esc(CAT_LABEL[t.category] || '') + ' · ' + esc(t.date) + '</div></div>' +
+        '<div class="tx-meta">' + esc(CAT_LABEL[t.category] || '') + ' · ' + esc(fmtDateId(t.date)) + '</div></div>' +
         '<span class="tx-amount ' + cls + '">' + sign + fmtRp(t.amount) + '</span>' +
+        '<button class="tx-edit" type="button" data-edit-tx="' + esc(t.id) + '" aria-label="Ubah transaksi">✎</button>' +
         '<button class="tx-del" type="button" data-del-tx="' + esc(t.id) + '" aria-label="Hapus transaksi">×</button></div>';
     }).join('');
   }
+  el.querySelectorAll('[data-edit-tx]').forEach((b) => b.addEventListener('click', () => startEditTx(b.getAttribute('data-edit-tx'))));
   el.querySelectorAll('[data-del-tx]').forEach((b) => b.addEventListener('click', () => {
     const p = profile; p.transactions = profileTransactions(p).filter((t) => t.id !== b.getAttribute('data-del-tx'));
     saveStore(); renderAll(); toast('Transaksi dihapus.');
@@ -388,7 +410,7 @@ function renderBudget() {
   const b = monthBudget(profile, viewMonth);
   const actual = categoryActual(profile, viewMonth);
   const tpl = templateById(b.templateId);
-  $('budgetTemplateNote').textContent = b.templateId ? ('Memakai template ' + tpl.name + ' · pemasukan ' + fmtRp(b.income)) : '';
+  $('budgetTemplateNote').textContent = b.templateId ? ('Memakai template ' + tpl.name + ' · pemasukan ' + fmtRp(b.income) + '. Mengubah satu kategori menyesuaikan kategori lain di grup yang sama, total grupnya tetap.') : '';
   $('budgetList').innerHTML = CATS.map((c) => {
     const limit = b.limits[c.id] || 0;
     const spent = actual[c.id] || 0;
@@ -461,6 +483,15 @@ function saveBudgetEdit() {
   b.limits = r.limits; saveStore();
   show($('budgetEditCard'), false); editingBudgetCat = null;
   renderBudget(); toast('Budget ' + CAT_LABEL[editingBudgetCat] + ' diubah, total grup tetap.');
+}
+
+function startEditTx(id) {
+  const t = profileTransactions(profile).find((x) => x.id === id);
+  if (!t) return;
+  editingTxId = id; txType = t.type; txCat = t.category;
+  $('txDate').value = t.date; $('txAmount').value = t.amount; $('txNote').value = t.note || '';
+  if (window.__renderTypeToggle) window.__renderTypeToggle();
+  const card = $('catatCard'); if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // ---------- Render: laporan ----------
@@ -894,15 +925,9 @@ function importBackup(file) {
   reader.readAsText(file);
 }
 
-// ---------- Tab & navigasi ----------
-function showTab(name) {
-  document.querySelectorAll('.tabpane').forEach((el) => el.classList.add('hidden'));
-  const pane = $('tab-' + name); if (pane) pane.classList.remove('hidden');
-  document.querySelectorAll('.bottom-nav .tab').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === name));
-  if (name === 'report') { renderReport(); applyDateLimits(); }
-  if (name === 'budget') { renderBudget(); renderTemplates(); }
-  if (name === 'home') { renderBalance(); renderCatChart(); renderHistory(); }
-}
+// ---------- Satu halaman (tanpa tab / bottom nav) ----------
+// Semua bagian (Beranda, Budget, Template, Laporan, Profil) tampil
+// dalam satu halaman yang bisa di-scroll, seperti screenshot versi final.
 
 // ---------- Init (browser) ----------
 function init() {
@@ -919,36 +944,38 @@ function init() {
     const p = newProfile(name);
     openProfile(p.id);
   });
-  $('switchProfileBtn').addEventListener('click', () => {
-    store.activeProfileId = null; profile = null; saveStore();
-    show($('appView'), false); show($('profileView'), true); show($('switchProfileBtn'), false);
-    document.body.classList.add('is-auth');
-    renderProfileView();
+  $('profilePill').addEventListener('click', () => {
+    const sec = $('profilSection'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   $('newProfileBtn').addEventListener('click', () => {
     store.activeProfileId = null; profile = null; saveStore();
     show($('appView'), false); show($('profileView'), true);
     renderProfileView();
   });
-  // Tema (header + profil — keduanya sinkron)
-  const onTheme = (e) => applyTheme(e.target.value);
-  $('themeSelect').addEventListener('change', onTheme);
-  $('themeSelectProfile').addEventListener('change', onTheme);
+  // Tema: SATU tombol toggle — sekali pencet ganti gelap <-> terang.
+  document.querySelectorAll('[data-theme-toggle]').forEach((b) => b.addEventListener('click', toggleTheme));
   // Bulan
   $('prevMonthBtn').addEventListener('click', () => { viewMonth = shiftMonth(viewMonth, -1); txPage = 1; renderAll(); });
   $('nextMonthBtn').addEventListener('click', () => {
     if (viewMonth >= currentMonthStr()) return;
     viewMonth = shiftMonth(viewMonth, 1); txPage = 1; renderAll();
   });
-  // Transaksi
-  const catSel = $('txCategory');
-  const fillCats = () => {
-    const type = $('txType').value;
-    const list = type === 'income' ? INCOME_CATS : CATS;
-    catSel.innerHTML = list.map((c) => '<option value="' + esc(c.id) + '">' + esc(c.label) + '</option>').join('');
+  // Transaksi: toggle Pengeluaran/Pemasukan + chip kategori
+  const CHIP_ORDER_EXP = ['makan', 'transport', 'jajan', 'langganan', 'hiburan', 'belanja', 'lainnya'];
+  const renderTypeToggle = () => {
+    $('typeExpenseBtn').classList.toggle('active-expense', txType === 'expense');
+    $('typeIncomeBtn').classList.toggle('active-income', txType === 'income');
+    const list = txType === 'income' ? INCOME_CATS : CHIP_ORDER_EXP.map((id) => CATS.find((c) => c.id === id));
+    if (!list.some((c) => c && c.id === txCat)) txCat = list[0].id;
+    $('txChips').innerHTML = list.map((c) =>
+      '<button type="button" class="chip' + (c.id === txCat ? ' active' : '') + '" data-chip-cat="' + esc(c.id) + '">' + esc(c.label) + '</button>').join('');
+    $('txChips').querySelectorAll('[data-chip-cat]').forEach((b) => b.addEventListener('click', () => { txCat = b.getAttribute('data-chip-cat'); renderTypeToggle(); }));
+    $('txSubmitBtn').textContent = editingTxId ? 'Simpan perubahan' : (txType === 'income' ? '+ Tambah pemasukan' : '+ Tambah pengeluaran');
   };
-  fillCats();
-  $('txType').addEventListener('change', fillCats);
+  window.__renderTypeToggle = renderTypeToggle;
+  $('typeExpenseBtn').addEventListener('click', () => { txType = 'expense'; editingTxId = null; renderTypeToggle(); });
+  $('typeIncomeBtn').addEventListener('click', () => { txType = 'income'; editingTxId = null; renderTypeToggle(); });
+  renderTypeToggle();
   $('txDate').value = todayStr();
   $('txForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -959,10 +986,19 @@ function init() {
     const amount = Math.round(Number($('txAmount').value) || 0);
     if (amount <= 0) { err.textContent = 'Jumlah harus lebih dari Rp0.'; err.classList.remove('hidden'); return; }
     err.classList.add('hidden');
-    profileTransactions(profile).push({ id: uid(), date, type: $('txType').value, category: catSel.value, amount, note: $('txNote').value.trim() });
+    if (editingTxId) {
+      const t = profileTransactions(profile).find((x) => x.id === editingTxId);
+      if (t) { t.date = date; t.type = txType; t.category = txCat; t.amount = amount; t.note = $('txNote').value.trim(); }
+      editingTxId = null;
+      toast('Transaksi diubah.');
+    } else {
+      profileTransactions(profile).push({ id: uid(), date, type: txType, category: txCat, amount, note: $('txNote').value.trim() });
+      toast('Transaksi ditambahkan.');
+    }
     saveStore();
     $('txAmount').value = ''; $('txNote').value = ''; $('txDate').value = todayStr();
-    txPage = 1; renderAll(); toast('Transaksi ditambahkan.');
+    txType = 'expense'; txCat = 'makan'; renderTypeToggle();
+    txPage = 1; renderAll();
   });
   // Pencarian & saring riwayat
   $('txSearch').addEventListener('input', (e) => { txSearch = e.target.value; txPage = 1; renderHistory(); });
@@ -1003,8 +1039,6 @@ function init() {
   $('backupBtn').addEventListener('click', exportBackup);
   $('restoreBtn').addEventListener('click', () => $('restoreFile').click());
   $('restoreFile').addEventListener('change', (e) => { if (e.target.files[0]) importBackup(e.target.files[0]); e.target.value = ''; });
-  // Bottom nav
-  document.querySelectorAll('.bottom-nav .tab').forEach((b) => b.addEventListener('click', () => showTab(b.getAttribute('data-tab'))));
   // Realtime: cek ulang batas tanggal/bulan tiap 30 detik + saat kembali ke tab
   applyDateLimits();
   setInterval(() => { applyDateLimits(); if (profile) renderBalance(); }, 30000);
@@ -1026,7 +1060,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     TEMPLATES, CATS, templateLimits, rebalanceGroup, rebalancePreview, groupTotal,
     todayStr, currentMonthStr, isFutureDate, isFutureMonth, shiftMonth, monthLabel,
-    fmtRp, buildXlsx, buildCsv, buildPdf, pdfFromLines, buildZip, crc32,
+    fmtRp, fmtDateId, buildXlsx, buildCsv, buildPdf, pdfFromLines, buildZip, crc32,
     monthTotals, categoryActual, reportData,
   };
 }

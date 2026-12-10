@@ -17,21 +17,13 @@
 
 <header class="topbar">
   <div class="brand">
-    <span class="brand-mark" aria-hidden="true">Rp</span>
     <div>
       <strong id="headerTitle">Laporan Keuangan</strong>
       <small id="headerSub">Laporan bulan Desember 2026</small>
     </div>
   </div>
   <div class="top-actions">
-    <label class="theme-picker" title="Tema tampilan">Tema
-      <select id="themeSelect" aria-label="Tema tampilan">
-        <option value="hijau">Hijau Gelap</option>
-        <option value="terang">Terang</option>
-        <option value="sage">Sage / Lime</option>
-      </select>
-    </label>
-    <button id="switchProfileBtn" class="btn ghost hidden" type="button" title="Ganti Profil">Ganti Profil</button>
+    <button id="profilePill" class="profile-pill hidden" type="button" title="Lihat profil"><span class="dot dot-in"></span> Profil: <span id="profilePillName">Pochiie</span></button>
   </div>
 </header>
 
@@ -42,6 +34,10 @@
     <h1 class="auth-title">LAPORAN<br>KEUANGAN<br><span class="accent-text">(USERNAME).</span></h1>
     <p class="auth-sub">Catat pemasukan dan pengeluaran, atur budget, dan unduh laporan bulanan — tanpa login.</p>
     <p class="muted small" style="margin-bottom:16px">Tanpa login dan tanpa akun. Data tersimpan di perangkat ini saja, terpisah per profil. Cadangkan berkala supaya tidak hilang bila ganti HP atau hapus cache.</p>
+    <div class="card">
+      <button class="btn secondary" type="button" data-theme-toggle style="width:100%">🌙 Mode Terang</button>
+      <p class="muted small" style="margin:8px 0 0;text-align:center">Sekali pencet untuk ganti tema gelap &lt;-&gt; terang.</p>
+    </div>
     <h2>Profil di perangkat ini</h2>
     <div id="profileList" class="list" style="margin-bottom:20px"></div>
     <div class="card" style="margin-bottom:0">
@@ -56,162 +52,147 @@
     </div>
   </section>
 
-  <!-- ============ APP ============ -->
+  <!-- ============ APP (satu halaman, dua kolom di desktop) ============ -->
   <section id="appView" class="hidden">
-    <!-- Beranda -->
-    <div id="tab-home" class="tabpane">
-      <div class="balance-card">
-        <div class="month-nav">
-          <button id="prevMonthBtn" class="month-arrow" type="button" aria-label="Bulan sebelumnya">‹</button>
-          <span id="monthLabel" class="month-label">Desember 2026</span>
-          <button id="nextMonthBtn" class="month-arrow" type="button" aria-label="Bulan berikutnya">›</button>
+    <div class="dashboard">
+      <div class="col-left">
+        <div class="balance-card">
+          <div class="month-nav">
+            <button id="prevMonthBtn" class="month-arrow" type="button" aria-label="Bulan sebelumnya">‹</button>
+            <span id="monthLabel" class="month-label">Desember 2026</span>
+            <button id="nextMonthBtn" class="month-arrow" type="button" aria-label="Bulan berikutnya">›</button>
+          </div>
+          <p class="balance-label">Saldo bulan ini</p>
+          <p class="balance-value" id="balanceValue">Rp0</p>
+          <div class="balance-split">
+            <div class="split-box"><span class="dot dot-in"></span> Pemasukan <strong id="incomeValue">Rp0</strong></div>
+            <div class="split-box"><span class="dot dot-out"></span> Pengeluaran <strong id="expenseValue">Rp0</strong></div>
+          </div>
         </div>
-        <p class="balance-label">Saldo bulan ini</p>
-        <p class="balance-value" id="balanceValue">Rp0</p>
-        <div class="balance-split">
-          <div class="split-box"><span class="dot dot-in"></span> Pemasukan <strong id="incomeValue">Rp0</strong></div>
-          <div class="split-box"><span class="dot dot-out"></span> Pengeluaran <strong id="expenseValue">Rp0</strong></div>
+
+        <div class="card">
+          <h2>Pengeluaran per kategori</h2>
+          <p class="muted" id="catChartSub">Desember 2026, dari yang terbesar.</p>
+          <canvas id="catChart" width="640" height="260" aria-label="Grafik pengeluaran per kategori"></canvas>
+          <div id="catBars" class="cat-bars"></div>
         </div>
-      </div>
 
-      <div class="card">
-        <h2>Catat transaksi</h2>
-        <form id="txForm" class="grid2" novalidate>
-          <label>Tanggal <input id="txDate" type="date" required></label>
-          <label>Jenis
-            <select id="txType">
-              <option value="expense">Pengeluaran</option>
-              <option value="income">Pemasukan</option>
-            </select>
-          </label>
-          <label>Kategori <select id="txCategory"></select></label>
-          <label>Jumlah (Rp) <input id="txAmount" type="number" required min="1" step="1" placeholder="contoh: 68000"></label>
-          <label class="wide">Catatan <input id="txNote" type="text" placeholder="contoh: Makan siang + kopi" maxlength="80"></label>
-          <button class="btn primary" type="submit">+ Tambah transaksi</button>
-        </form>
-        <p id="txError" class="error hidden"></p>
-      </div>
-
-      <div class="card">
-        <h2>Pengeluaran per kategori</h2>
-        <canvas id="catChart" width="640" height="260" aria-label="Grafik pengeluaran per kategori"></canvas>
-        <div id="catBars" class="cat-bars"></div>
-      </div>
-
-      <div class="card">
-        <h2>Riwayat transaksi</h2>
-        <div class="row actions">
-          <input id="txSearch" type="search" placeholder="Cari transaksi…" aria-label="Cari transaksi">
-          <div class="seg" role="group" aria-label="Saring riwayat">
+        <div class="card">
+          <h2>Riwayat transaksi</h2>
+          <p class="muted">Cari catatan, saring masuk/keluar, ubah, atau hapus barisnya. Tampil maksimal 10 per halaman — geser kanan/kiri atau pakai panah untuk halaman berikutnya.</p>
+          <input id="txSearch" type="search" placeholder="Cari transaksi... mis. kopi" aria-label="Cari transaksi">
+          <div class="seg" role="group" aria-label="Saring riwayat" style="margin-top:12px">
             <button type="button" class="seg-btn active" data-filter="all">Semua</button>
             <button type="button" class="seg-btn" data-filter="income">Pemasukan</button>
             <button type="button" class="seg-btn" data-filter="expense">Pengeluaran</button>
           </div>
+          <div id="txListWrap" class="tx-swipe" style="margin-top:8px">
+            <div id="txList" class="tx-list"></div>
+          </div>
+          <div class="pager">
+            <button id="txPrevBtn" class="pager-arrow" type="button" aria-label="Halaman sebelumnya">‹</button>
+            <span id="txPageDots" class="page-dots"></span>
+            <span id="txPageLabel" class="muted small">Halaman 1 dari 1 · 0 transaksi</span>
+            <button id="txNextBtn" class="pager-arrow" type="button" aria-label="Halaman berikutnya">›</button>
+          </div>
         </div>
-        <div id="txListWrap" class="tx-swipe">
-          <div id="txList" class="tx-list"></div>
+      </div>
+
+      <div class="col-right">
+        <div class="card" id="catatCard">
+          <h2>Catat transaksi</h2>
+          <p class="muted">Saldo, grafik, budget, dan riwayat langsung berubah.</p>
+          <form id="txForm" novalidate>
+            <div class="type-toggle" role="group" aria-label="Jenis transaksi">
+              <button id="typeExpenseBtn" class="type-btn active-expense" type="button">Pengeluaran</button>
+              <button id="typeIncomeBtn" class="type-btn" type="button">Pemasukan</button>
+            </div>
+            <label style="margin-top:14px">Nominal
+              <span class="amount-field"><span>Rp</span><input id="txAmount" type="number" required min="1" step="1" placeholder="50.000"></span>
+            </label>
+            <label style="margin-top:14px">Kategori</label>
+            <div id="txChips" class="chip-row"></div>
+            <div class="cat-note-row">
+              <label>Catatan
+                <input id="txNote" type="text" placeholder="mis. Makan siang" maxlength="80">
+              </label>
+              <label>Tanggal
+                <input id="txDate" type="date" required>
+              </label>
+            </div>
+            <button id="txSubmitBtn" class="btn primary tx-submit" type="submit">+ Tambah pengeluaran</button>
+          </form>
+          <p id="txError" class="error hidden"></p>
         </div>
-        <div class="pager">
-          <button id="txPrevBtn" class="pager-arrow" type="button" aria-label="Halaman sebelumnya">‹</button>
-          <span id="txPageDots" class="page-dots"></span>
-          <span id="txPageLabel" class="muted small">Halaman 1 dari 1 · 0 transaksi</span>
-          <button id="txNextBtn" class="pager-arrow" type="button" aria-label="Halaman berikutnya">›</button>
+
+        <div class="card">
+          <h2>Budget bulan ini</h2>
+          <p class="muted">Sisa budget tiap kategori, biar tidak kebablasan.</p>
+          <p id="budgetTemplateNote" class="template-note"></p>
+          <div id="budgetList"></div>
+          <div id="budgetEditCard" class="card hidden" style="margin:12px 0 0">
+            <h3>Ubah budget: <span id="budgetEditCat">—</span></h3>
+            <p class="muted small">Total grup tetap — kategori lain di grup yang sama disesuaikan otomatis secara proporsional.</p>
+            <label>Budget baru (Rp)
+              <input id="budgetEditAmount" type="number" min="0" step="1000">
+            </label>
+            <p id="budgetEditPreview" class="preview"></p>
+            <p id="budgetEditError" class="error hidden"></p>
+            <div class="row actions">
+              <button id="budgetEditSave" class="btn primary" type="button">Simpan</button>
+              <button id="budgetEditCancel" class="btn ghost" type="button">Batal</button>
+            </div>
+          </div>
         </div>
-        <p class="muted small">Geser daftar ke kiri/kanan untuk pindah halaman. Maksimal 10 transaksi per halaman.</p>
       </div>
     </div>
 
-    <!-- Budget -->
-    <div id="tab-budget" class="tabpane hidden">
-      <div class="card">
-        <h2>Budget bulan ini</h2>
-        <p class="muted">Sisa budget tiap kategori, biar tidak kebablasan.</p>
-        <p id="budgetTemplateNote" class="template-note"></p>
-        <div id="budgetList"></div>
-      </div>
-
-      <div class="card">
-        <h2>Template budget</h2>
-        <p class="muted">Mengikuti contoh Februari: 50% kebutuhan, 30% keinginan, 20% masa depan. Sesuaikan nominal pemasukanmu, lalu pakai — batas budget per kategori di atas langsung mengikuti pembagiannya.</p>
-        <label>Pemasukan sebulan
-          <input id="templateIncome" type="number" min="0" step="1000" value="6500000">
-        </label>
-        <div id="templateList" class="template-list"></div>
-      </div>
-
-      <!-- Dialog ubah budget -->
-      <div id="budgetEditCard" class="card hidden">
-        <h3>Ubah budget: <span id="budgetEditCat">—</span></h3>
-        <p class="muted small">Total grup tetap — kategori lain di grup yang sama disesuaikan otomatis secara proporsional.</p>
-        <label>Budget baru (Rp)
-          <input id="budgetEditAmount" type="number" min="0" step="1000">
-        </label>
-        <p id="budgetEditPreview" class="preview"></p>
-        <p id="budgetEditError" class="error hidden"></p>
-        <div class="row actions">
-          <button id="budgetEditSave" class="btn primary" type="button">Simpan</button>
-          <button id="budgetEditCancel" class="btn ghost" type="button">Batal</button>
-        </div>
-      </div>
+    <div class="card">
+      <h2>Template budget</h2>
+      <p class="muted">Mengikuti contoh Februari: 50% kebutuhan, 30% keinginan, 20% masa depan. Sesuaikan nominal pemasukanmu, lalu pakai — batas budget per kategori di atas langsung mengikuti pembagiannya.</p>
+      <label>Pemasukan sebulan
+        <input id="templateIncome" type="number" min="0" step="1000" value="6500000">
+      </label>
+      <div id="templateList" class="template-list"></div>
     </div>
 
-    <!-- Laporan -->
-    <div id="tab-report" class="tabpane hidden">
-      <div class="card">
-        <h2>Laporan bulanan</h2>
-        <p class="muted">Ringkasan bulan yang dipilih: saldo, pemasukan, pengeluaran, jumlah transaksi, dan kategori pengeluaran terbesar.</p>
-        <div id="reportSummary" class="report-summary"></div>
-        <div class="row actions">
-          <label>Bulan <input id="monthPicker" type="month"></label>
-          <button id="excelBtn" class="btn primary" type="button">⬇ Download Excel (.xlsx)</button>
-        </div>
-        <div class="row actions">
-          <button id="pdfBtn" class="btn secondary" type="button">⬇ Download PDF</button>
-          <button id="csvBtn" class="btn secondary" type="button">⬇ Download CSV</button>
-        </div>
-        <p id="reportStatus" class="muted small"></p>
-        <p id="reportError" class="error hidden"></p>
+    <div class="card">
+      <h2>Laporan bulanan</h2>
+      <p class="muted">Ringkasan bulan yang dipilih: saldo, pemasukan, pengeluaran, jumlah transaksi, dan kategori pengeluaran terbesar.</p>
+      <div id="reportSummary" class="report-summary"></div>
+      <div class="row actions">
+        <label>Bulan <input id="monthPicker" type="month"></label>
+        <button id="excelBtn" class="btn primary" type="button">⬇ Download Excel (.xlsx)</button>
       </div>
+      <div class="row actions">
+        <button id="pdfBtn" class="btn secondary" type="button">⬇ Download PDF</button>
+        <button id="csvBtn" class="btn secondary" type="button">⬇ Download CSV</button>
+      </div>
+      <p id="reportStatus" class="muted small"></p>
+      <p id="reportError" class="error hidden"></p>
     </div>
 
-    <!-- Profil -->
-    <div id="tab-profile" class="tabpane hidden">
-      <div class="card">
-        <h2>Profil &amp; tema</h2>
-        <div id="profileSummary"></div>
-        <label>Tema tampilan
-          <select id="themeSelectProfile">
-            <option value="hijau">Hijau Gelap</option>
-            <option value="terang">Terang</option>
-            <option value="sage">Sage / Lime</option>
-          </select>
-        </label>
-        <p class="muted small">Tema tersimpan per profil di perangkat ini dan tetap dipakai setelah halaman dimuat ulang.</p>
-      </div>
-      <div class="card">
-        <h3>Ganti profil</h3>
-        <p class="muted small">Setiap profil punya data sendiri. Beralih profil akan mengganti seluruh dashboard dan riwayat.</p>
-        <div id="profileSwitchList" class="list" style="margin-bottom:12px"></div>
-        <button id="newProfileBtn" class="btn secondary" type="button">+ Buat profil baru</button>
-      </div>
-      <div class="card">
-        <h3>Cadangan data (pindah HP)</h3>
-        <p class="muted small">Data tersimpan di perangkat ini. Cadangkan berkala supaya tidak hilang bila ganti HP atau hapus cache. File cadangan berisi SEMUA profil di perangkat ini.</p>
-        <div class="row actions">
-          <button id="backupBtn" class="btn primary" type="button">⬇ Cadangkan data (.json)</button>
-          <button id="restoreBtn" class="btn secondary" type="button">⬆ Pulihkan cadangan (.json)</button>
-          <input id="restoreFile" type="file" accept=".json,application/json" class="hidden">
-        </div>
-        <p id="backupStatus" class="muted small"></p>
-      </div>
+    <div class="card" id="profilSection">
+      <h2>Profil &amp; tema</h2>
+      <div id="profileSummary"></div>
+      <button class="btn secondary" type="button" data-theme-toggle style="width:100%">🌙 Mode Terang</button>
+      <p class="muted small" style="margin-top:8px">Sekali pencet untuk ganti tema gelap &lt;-&gt; terang. Tema tersimpan per profil di perangkat ini dan tetap dipakai setelah halaman dimuat ulang.</p>
+      <h3 style="margin-top:18px">Ganti profil</h3>
+      <p class="muted small">Setiap profil punya data sendiri. Beralih profil akan mengganti seluruh dashboard dan riwayat.</p>
+      <div id="profileSwitchList" class="list" style="margin-bottom:12px"></div>
+      <button id="newProfileBtn" class="btn secondary" type="button">+ Buat profil baru</button>
     </div>
 
-    <nav class="bottom-nav" role="tablist" aria-label="Menu utama">
-      <button class="tab active" data-tab="home" type="button"><span class="tab-icon">🏠</span><span class="tab-label">Beranda</span></button>
-      <button class="tab" data-tab="budget" type="button"><span class="tab-icon">💰</span><span class="tab-label">Budget</span></button>
-      <button class="tab" data-tab="report" type="button"><span class="tab-icon">📄</span><span class="tab-label">Laporan</span></button>
-      <button class="tab" data-tab="profile" type="button"><span class="tab-icon">👤</span><span class="tab-label">Profil</span></button>
-    </nav>
+    <div class="card">
+      <h3>Cadangan data (pindah HP)</h3>
+      <p class="muted small">Data tersimpan di perangkat ini. Cadangkan berkala supaya tidak hilang bila ganti HP atau hapus cache. File cadangan berisi SEMUA profil di perangkat ini.</p>
+      <div class="row actions">
+        <button id="backupBtn" class="btn primary" type="button">⬇ Cadangkan data (.json)</button>
+        <button id="restoreBtn" class="btn secondary" type="button">⬆ Pulihkan cadangan (.json)</button>
+        <input id="restoreFile" type="file" accept=".json,application/json" class="hidden">
+      </div>
+      <p id="backupStatus" class="muted small"></p>
+    </div>
   </section>
 </main>
 

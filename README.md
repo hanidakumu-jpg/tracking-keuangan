@@ -1,4 +1,4 @@
-# Tracking Keuangan (GitHub Pages, TANPA LOGIN)
+# Tracking Keuangan — Paket Siap Hosting (GitHub Pages, TANPA LOGIN)
 
 Web tracking keuangan berbahasa Indonesia, **tanpa login, tanpa akun, tanpa server**: buka web, buat profil dengan nama tampilan saja, dan datanya tersimpan di perangkat masing-masing — terpisah per profil.
 
@@ -7,9 +7,12 @@ Web tracking keuangan berbahasa Indonesia, **tanpa login, tanpa akun, tanpa serv
 ## Desain (harus sama persis dengan rancangan yang disetujui)
 
 - **Tema default Hijau Gelap:** latar gelap kehijauan, kartu saldo hijau teal dengan kilau terang di kanan atas, teks putih, Pemasukan bertitik hijau dan Pengeluaran bertitik merah muda.
+- **Layout dua kolom di desktop** (persis screenshot versi final): kiri kartu saldo + Pengeluaran per kategori + Riwayat transaksi; kanan Catat transaksi + Budget bulan ini. Di HP jadi satu kolom.
+- **Header:** judul “Laporan Keuangan (nama profil)” di kiri, dan pill **“● Profil: Pochiie”** di kanan — tanpa dropdown Tema dan tanpa tombol Ganti Profil di header.
+- **Catat transaksi:** toggle **Pengeluaran / Pemasukan** (bukan dropdown), field Nominal berawalan Rp, **chip kategori** (Makan / Transport / Jajan / Langganan / Hiburan / Belanja / Lainnya), Catatan + Tanggal, tombol hijau **“+ Tambah pengeluaran”**.
 - **Pemilih bulan** `< Desember 2026 >` dengan label bulan lebar tetap 132px rata tengah, jadi tombol ‹ › tidak bergeser saat pindah bulan.
-- **Bottom nav di HP:** Beranda / Budget / Laporan / Profil.
-- **Tema bisa diganti** (di header dan di tab Profil): **Hijau Gelap** (bawaan), **Terang**, dan **Sage / Lime** ala Bulking Tracker (latar `#eef0e6`, hijau zaitun `#5c8a00`, lime `#86c400`). Tema mengganti seluruh aplikasi dan tersimpan per profil di perangkat ini — tetap dipakai setelah halaman dimuat ulang.
+- **Tanpa bottom nav** — semua bagian (Template, Laporan, Profil, Cadangan) ada dalam satu halaman yang bisa di-scroll.
+- **Tema bisa diganti pakai SATU tombol toggle** (di halaman pilih profil dan di bagian Profil): sekali pencet ganti **Gelap (Hijau Gelap, bawaan)** <-> **Terang (Sage/Lime: latar `#eef0e6`, hijau zaitun `#5c8a00`, lime `#86c400`)**. Tema mengganti seluruh aplikasi dan tersimpan per profil di perangkat ini — tetap dipakai setelah halaman dimuat ulang.
 
 ## Cara data tersimpan
 
@@ -22,7 +25,7 @@ Web tracking keuangan berbahasa Indonesia, **tanpa login, tanpa akun, tanpa serv
 ## Fitur
 
 - **Profil tanpa login:** pilih/buat profil di halaman awal. Judul berubah jadi “Laporan Keuangan (nama profil)”.
-- **Catat transaksi:** tanggal (WIB), jenis Pemasukan/Pengeluaran, kategori, jumlah Rupiah, catatan. Bisa hapus transaksi. Cari dan saring Semua / Pemasukan / Pengeluaran.
+- **Catat transaksi:** toggle Pengeluaran/Pemasukan, chip kategori, tanggal (WIB), jumlah Rupiah, catatan. Bisa **ubah (✎)** dan hapus transaksi. Cari dan saring Semua / Pemasukan / Pengeluaran.
 - **Tanggal realtime WIB, tanpa tanggal masa depan:** semua tanggal default memakai tanggal WIB (`Asia/Jakarta`, bukan UTC). Input tanggal punya batas `max` = hari ini dan pemilih bulan punya `max` = bulan berjalan; batas dicek ulang tiap 30 detik, saat kembali ke tab, dan saat fokus kembali ke jendela. Tanggal/bulan masa depan yang diketik manual ditolak dengan **pesan merah** dan tidak tersimpan.
 - **Pemilih bulan:** bisa ke bulan-bulan sebelumnya; tombol › **mati** di bulan berjalan (Desember 2026).
 - **Riwayat max 10 per halaman:** tombol panah kiri/kanan, titik halaman, indikator “Halaman 1 dari 2 · 1–10 dari 11 transaksi”, dan **geser (swipe) kiri/kanan** di HP. Tinggi daftar **terkunci setinggi 10 baris** di Semua, Pemasukan, dan Pengeluaran — tidak mengecil walau halamannya cuma berisi 1 transaksi.
@@ -31,7 +34,7 @@ Web tracking keuangan berbahasa Indonesia, **tanpa login, tanpa akun, tanpa serv
 - **6 template budget** (nama sudah dirapikan): **Seimbang Klasik 50/30/20** (bawaan, mengikuti contoh Februari), **Fokus Tabungan 40/30/30**, **Awal Mandiri 60/25/15**, **Siaga Fleksibel 50/20/30**, **Langkah Ringan 60/30/10**, **Sisihkan Dulu 80/20**. Masing-masing punya bar pembagian Kebutuhan/Keinginan/Masa Depan, rincian per kategori dari input pemasukan sebulan, dan tombol **Pakai template** yang menerapkan batas ke budget bulan ini.
 - **Rebalance (aturan Pochiie):** kalau satu kategori budget diubah saat template aktif, kategori lain **di grup yang sama** disesuaikan otomatis secara proporsional supaya **total grup tetap**. Contoh: Langganan Rp75.000 → Rp340.000, maka Makan jadi Rp200.000, Belanja Rp137.000, Transport Rp73.000 — total Kebutuhan tetap Rp750.000. Sebelum disimpan ada **pratinjau penyesuaian**; nilai yang melebihi total grup **ditolak dengan penjelasan**. Menurunkan satu kategori akan menaikkan kategori lain di grupnya.
 - **Laporan bulanan (.xlsx asli, PDF, CSV):** pilih bulan lalu unduh. File Excel adalah **.xlsx asli** (dibuat murni di JS, tanpa library CDN — tidak ada peringatan “format dan ekstensi tidak cocok” seperti file `.xls` palsu). Satu sheet bersih yang mencakup semuanya: ringkasan bulan, % rincian, ringkasan pendapatan, arus kas, tabel Kebutuhan/Keinginan/Masa Depan (direncanakan vs aktual), grafik Direncanakan vs Aktual + pie Rincian Aktual + grafik saldo selebar tabel (label tanggal tiap 5 hari, miring), rincian pengeluaran, dan daftar transaksi lengkap dengan total. Kolom Rupiah dilebarkan dan tanpa desimal sehingga tidak ada lagi `###`. Layout disusun ulang supaya rapi — **tidak menyalin file spreadsheet salinan 50/30/20 apa adanya**.
-- **Cadangan data (.json) — penting, di tab Profil:** tombol **Cadangkan data (.json)** mengunduh SEMUA profil + data di perangkat ini dalam satu file. Tombol **Pulihkan cadangan (.json)** membaca file itu kembali (profil baru ditambah, profil dengan id sama diperbarui). **Pakai ini untuk pindah HP:** di HP lama, unduh cadangan → kirim file-nya ke HP baru → di HP baru, buka web lalu Pulihkan cadangan. Tanpa cadangan, data tidak bisa pindah HP.
+- **Cadangan data (.json) — penting, di bagian Profil:** tombol **Cadangkan data (.json)** mengunduh SEMUA profil + data di perangkat ini dalam satu file. Tombol **Pulihkan cadangan (.json)** membaca file itu kembali (profil baru ditambah, profil dengan id sama diperbarui). **Pakai ini untuk pindah HP:** di HP lama, unduh cadangan → kirim file-nya ke HP baru → di HP baru, buka web lalu Pulihkan cadangan. Tanpa cadangan, data tidak bisa pindah HP.
 - **Pesan error merah yang terlihat** bila ada yang gagal dimuat — aplikasi tidak pernah gagal diam-diam.
 
 ## Teknologi
@@ -42,8 +45,8 @@ Frontend statis tanpa build step (`index.html` + `styles.css` + `app.js`), **tan
 
 ```
 tracking-keuangan-hosting/
-├── index.html                  # Aplikasi (pilih profil, beranda, budget, laporan, profil)
-├── styles.css                  # 3 tema: Hijau Gelap (bawaan) / Terang / Sage-Lime, bottom nav
+├── index.html                  # Aplikasi satu halaman (pilih profil, saldo, catat, grafik, riwayat, budget, template, laporan, profil)
+├── styles.css                  # 2 tema: Gelap Hijau Gelap (bawaan) / Terang Sage-Lime, layout dua kolom
 ├── app.js                      # Semua logika: profil localStorage, transaksi, budget, template, rebalance, export Excel/PDF/CSV, cadangan JSON
 ├── .github/workflows/deploy-pages.yml   # Deploy otomatis ke GitHub Pages tiap push ke main
 └── README.md                   # File ini
